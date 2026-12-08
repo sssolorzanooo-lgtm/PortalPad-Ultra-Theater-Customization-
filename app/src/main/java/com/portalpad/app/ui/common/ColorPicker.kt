@@ -72,12 +72,13 @@ internal fun ColorPickerDialog(
     val app = PortalPadApp.instance
     val presets = app.prefs.savedColorPresets.collectAsState(initial = emptyList()).value
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(
-            Modifier
-                .fillMaxWidth(0.94f)
-                .clip(RoundedCornerShape(18.dp))
-                .background(PhoneBackground),
-        ) {
+        FitScreenDialogBox(onDismissOutside = onDismiss) {
+            Box(
+                Modifier
+                    .fillMaxWidth(0.94f)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(PhoneBackground),
+            ) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -152,6 +153,7 @@ internal fun ColorPickerDialog(
                     Text("Long-press a color to remove it.", color = PhoneOnSurfaceMuted, style = MaterialTheme.typography.bodySmall)
                 }
             }
+        }
         }
     }
 }

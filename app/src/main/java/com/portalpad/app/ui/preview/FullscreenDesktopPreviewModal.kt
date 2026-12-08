@@ -9,19 +9,23 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -59,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.portalpad.app.data.DockItem
+import com.portalpad.app.ui.common.FitScreenDialogBox
 import com.portalpad.app.ui.theme.PhoneAccent
 import com.portalpad.app.ui.theme.PhoneBackground
 import com.portalpad.app.ui.theme.PhoneOnSurface
@@ -170,80 +175,40 @@ fun FullscreenInteractivePreviewDialog(
             }
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(PhoneBackground)
-                .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 10.dp)
-                .testTag("fullscreen_interactive_preview_dialog"),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        FullscreenInteractivePreviewScaffold(
+            showTopBar = showTopBar,
+            onToggleTopBar = { showTopBar = !showTopBar },
+            showWidgets = showWidgets,
+            onToggleWidgets = {
+                showWidgets = !showWidgets
+                cursorState.showAction(if (showWidgets) "Widget Overlay shown" else "Widget Overlay hidden")
+            },
+            onRecenterCursor = { cursorState.recenter() },
+            onDismiss = onDismiss,
+            feedbackMessage = cursorState.feedbackMessage,
         ) {
-            FullscreenDesktopPreviewHeader(onDismiss = onDismiss)
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                FilterChip(
-                    selected = showTopBar,
-                    onClick = { showTopBar = !showTopBar },
-                    label = { Text("Top Bar") },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = PhonePrimary.copy(alpha = 0.3f),
-                        selectedLabelColor = PhonePrimaryBright,
-                    ),
-                )
-                FilterChip(
-                    selected = showWidgets,
-                    onClick = {
-                        showWidgets = !showWidgets
-                        cursorState.showAction(if (showWidgets) "Widget Overlay shown" else "Widget Overlay hidden")
-                    },
-                    leadingIcon = { Icon(Icons.Default.Widgets, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    label = { Text("Widgets") },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = PhonePrimary.copy(alpha = 0.3f),
-                        selectedLabelColor = PhonePrimaryBright,
-                    ),
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = { cursorState.recenter() },
-                    leadingIcon = { Icon(Icons.Default.TouchApp, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    label = { Text("Center Cursor") },
-                )
-            }
-
             Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .border(1.dp, PhonePrimaryDim, RoundedCornerShape(14.dp))
-                        .pointerInput(Unit) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                                    val pos = ev.changes.firstOrNull()?.position ?: continue
-                                    val nx = (pos.x / size.width.coerceAtLeast(1)).coerceIn(0.01f, 0.99f)
-                                    val ny = (pos.y / size.height.coerceAtLeast(1)).coerceIn(0.01f, 0.99f)
-                                    if (ev.type == PointerEventType.Move ||
-                                        ev.type == PointerEventType.Press
-                                    ) {
-                                        cursorState.setNormalized(nx, ny)
-                                    }
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .border(1.dp, PhonePrimaryDim, RoundedCornerShape(14.dp))
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                val pos = ev.changes.firstOrNull()?.position ?: continue
+                                val nx = (pos.x / size.width.coerceAtLeast(1)).coerceIn(0.01f, 0.99f)
+                                val ny = (pos.y / size.height.coerceAtLeast(1)).coerceIn(0.01f, 0.99f)
+                                if (ev.type == PointerEventType.Move ||
+                                    ev.type == PointerEventType.Press
+                                ) {
+                                    cursorState.setNormalized(nx, ny)
                                 }
                             }
-                        },
-                ) {
-                    SimulatedDesktopCanvas(
+                        }
+                    },
+            ) {
+                SimulatedDesktopCanvas(
                         focus = DesktopPreviewFocus.FULL_INTERACTIVE,
                         cursorState = cursorState,
                         openFolderStack = openFolders.toList(),
@@ -296,12 +261,82 @@ fun FullscreenInteractivePreviewDialog(
                             showQuickSettings = false
                             cursorState.triggerLeftClick()
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
 
-                val msg = cursorState.feedbackMessage
-                if (!msg.isNullOrBlank()) {
+@Composable
+internal fun FullscreenInteractivePreviewScaffold(
+    showTopBar: Boolean,
+    onToggleTopBar: () -> Unit,
+    showWidgets: Boolean,
+    onToggleWidgets: () -> Unit,
+    onRecenterCursor: () -> Unit,
+    onDismiss: () -> Unit,
+    feedbackMessage: String?,
+    canvasContent: @Composable () -> Unit,
+) {
+    FitScreenDialogBox(
+        modifier = Modifier.background(PhoneBackground),
+        applySafeDrawingPadding = false,
+        contentAlignment = Alignment.TopStart,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .testTag("fullscreen_interactive_preview_dialog"),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            FullscreenDesktopPreviewHeader(onDismiss = onDismiss)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilterChip(
+                    selected = showTopBar,
+                    onClick = onToggleTopBar,
+                    label = { Text("Top Bar") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = PhonePrimary.copy(alpha = 0.3f),
+                        selectedLabelColor = PhonePrimaryBright,
+                    ),
+                )
+                FilterChip(
+                    selected = showWidgets,
+                    onClick = onToggleWidgets,
+                    leadingIcon = { Icon(Icons.Default.Widgets, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text("Widgets") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = PhonePrimary.copy(alpha = 0.3f),
+                        selectedLabelColor = PhonePrimaryBright,
+                    ),
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = onRecenterCursor,
+                    leadingIcon = { Icon(Icons.Default.TouchApp, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text("Center Cursor") },
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                canvasContent()
+
+                if (!feedbackMessage.isNullOrBlank()) {
                     Surface(
                         color = PhoneSurfaceElevated.copy(alpha = 0.94f),
                         shape = RoundedCornerShape(16.dp),
@@ -311,7 +346,7 @@ fun FullscreenInteractivePreviewDialog(
                             .border(1.dp, PhonePrimaryDim, RoundedCornerShape(16.dp)),
                     ) {
                         Text(
-                            text = msg,
+                            text = feedbackMessage,
                             color = PhoneOnSurface,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,

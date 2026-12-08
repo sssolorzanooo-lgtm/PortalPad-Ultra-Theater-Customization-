@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.res.ResourcesCompat
+import com.portalpad.app.ui.common.FitScreenDialogBox
 import com.portalpad.app.ui.theme.PhoneBackground
 import com.portalpad.app.ui.theme.PhoneOnSurface
 import com.portalpad.app.ui.theme.PhoneOnSurfaceMuted
@@ -192,13 +193,14 @@ fun IconPackPickerDialog(
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(
-            Modifier
-                .fillMaxWidth(0.94f)
-                .fillMaxHeight(0.86f)
-                .clip(RoundedCornerShape(18.dp))
-                .background(PhoneBackground),
-        ) {
+        FitScreenDialogBox(onDismissOutside = onDismiss) {
+            Box(
+                Modifier
+                    .fillMaxWidth(0.94f)
+                    .fillMaxHeight(0.86f)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(PhoneBackground),
+            ) {
             Column(Modifier.fillMaxSize().padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (chosen != null) {
@@ -299,6 +301,7 @@ fun IconPackPickerDialog(
                     }
                 }
             }
+        }
         }
     }
 }

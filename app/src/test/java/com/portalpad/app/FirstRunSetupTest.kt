@@ -8,14 +8,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.portalpad.app.data.AccessMode
 import com.portalpad.app.data.PreferencesRepository
 import com.portalpad.app.shizuku.ShizukuManager
+import com.portalpad.app.ui.common.FitScreenDialogBox
 import com.portalpad.app.ui.setup.BackupRestoreState
 import com.portalpad.app.ui.setup.FirstRunPermissionsCallbacks
 import com.portalpad.app.ui.setup.FirstRunPermissionsUiState
@@ -73,8 +76,9 @@ class FirstRunSetupTest {
             }
         }
 
-        // Page 1: Welcome + app overview + DRM & HDCP notice at the bottom
+        // Page 1: Welcome + app overview (with AR/XR) + DRM & HDCP notice at the bottom
         composeRule.onNodeWithTag("first_run_welcome_overview").assertIsDisplayed()
+        composeRule.onNodeWithText("AR/XR glasses", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag("first_run_welcome_drm_notice").assertExists()
         composeRule.onNodeWithText("DRM & HDCP video notice").assertExists()
 
@@ -180,5 +184,33 @@ class FirstRunSetupTest {
             .assertIsEnabled()
             .performClick()
         assertEquals(1, completed)
+    }
+
+    @Test
+    @Config(qualifiers = "w527dp-h1173dp-306dpi")
+    fun fitScreenDialogBox_keepsFirstRunCardCenteredWithMarginsInsideRealDisplayBounds() {
+        composeRule.setContent {
+            PortalPadTheme {
+                FitScreenDialogBox(applySafeDrawingPadding = false) {
+                    FirstRunSetupContent(
+                        currentStep = FirstRunStep.WELCOME,
+                        onSelectStep = {},
+                        permissionsState = FirstRunPermissionsUiState(),
+                        permissionsCallbacks = FirstRunPermissionsCallbacks(),
+                        restoreState = BackupRestoreState.Idle,
+                        onRestoreFromFile = {},
+                        onComplete = {},
+                    )
+                }
+            }
+        }
+
+        val rootBounds = composeRule.onNodeWithTag("first_run_setup_dialog").getUnclippedBoundsInRoot()
+        val nextBounds = composeRule.onNodeWithTag("first_run_next_button").getUnclippedBoundsInRoot()
+        val skipBounds = composeRule.onNodeWithTag("first_run_skip_button").getUnclippedBoundsInRoot()
+
+        assertTrue("Expected Next button right edge (${nextBounds.right}) inside root (${rootBounds.right})", nextBounds.right <= rootBounds.right - 15.dp)
+        assertTrue("Expected Skip button right edge (${skipBounds.right}) inside root (${rootBounds.right})", skipBounds.right <= rootBounds.right - 7.dp)
+        assertTrue("Expected root width (${rootBounds.right - rootBounds.left}) <= 420.dp", (rootBounds.right - rootBounds.left) <= 420.dp)
     }
 }

@@ -49,6 +49,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.portalpad.app.PortalPadApp
 import com.portalpad.app.ui.common.ColorPickerDialog
+import com.portalpad.app.ui.common.FitScreenDialogBox
 import com.portalpad.app.ui.common.lifecycleScopeLaunch
 import com.portalpad.app.ui.common.toArgbInt
 import com.portalpad.app.data.ButtonAppearance
@@ -358,13 +359,14 @@ private fun PresetIconsDialog(
         else ButtonIcons.ALL.keys.filter { ButtonIcons.label(it).contains(query.trim(), ignoreCase = true) }
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(
-            Modifier
-                .fillMaxWidth(0.94f)
-                .fillMaxHeight(0.86f)
-                .clip(RoundedCornerShape(18.dp))
-                .background(PhoneBackground),
-        ) {
+        FitScreenDialogBox(onDismissOutside = onDismiss) {
+            Box(
+                Modifier
+                    .fillMaxWidth(0.94f)
+                    .fillMaxHeight(0.86f)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(PhoneBackground),
+            ) {
             Column(Modifier.fillMaxSize().padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Preset icons", color = PhoneOnSurface, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -416,6 +418,7 @@ private fun PresetIconsDialog(
                     }
                 }
             }
+        }
         }
     }
 }

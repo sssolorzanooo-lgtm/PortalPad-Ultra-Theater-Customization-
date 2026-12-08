@@ -305,7 +305,7 @@ abstract class PinnedDensityActivity : ComponentActivity() {
             return (targetDensity * 160f).toInt().coerceAtLeast(1)
         }
 
-        internal fun resolveContextPortraitDensityDpi(context: Context): Int? {
+        internal fun resolveContextScreenPixels(context: Context): Pair<Int, Int> {
             val metrics = context.resources.displayMetrics
             var realW = 0
             var realH = 0
@@ -321,16 +321,38 @@ abstract class PinnedDensityActivity : ComponentActivity() {
             }
             val w = if (realW >= 320) realW else metrics.widthPixels
             val h = if (realH >= 320) realH else metrics.heightPixels
+            return w to h
+        }
+
+        internal fun resolveContextPortraitDensityDpi(context: Context): Int? {
+            val (w, h) = resolveContextScreenPixels(context)
             return computePortraitDensityDpi(w, h)
+        }
+
+        internal fun applyPinnedMetricsToConfiguration(
+            baseConfig: Configuration,
+            widthPx: Int,
+            heightPx: Int,
+        ): Configuration? {
+            val targetDensityDpi = computePortraitDensityDpi(widthPx, heightPx) ?: return null
+            val targetDensity = targetDensityDpi / 160f
+            val config = Configuration(baseConfig)
+            config.densityDpi = targetDensityDpi
+            config.fontScale = 1.0f
+            if (widthPx >= 320 && heightPx >= 320) {
+                val widthDp = (widthPx / targetDensity).toInt().coerceAtLeast(1)
+                val heightDp = (heightPx / targetDensity).toInt().coerceAtLeast(1)
+                config.screenWidthDp = widthDp
+                config.screenHeightDp = heightDp
+                config.smallestScreenWidthDp = minOf(widthDp, heightDp)
+            }
+            return config
         }
 
         fun pinDensity(base: Context): Context {
             val res = base.resources
-            val targetDensityDpi = resolveContextPortraitDensityDpi(base) ?: return base
-
-            val config = Configuration(res.configuration)
-            config.densityDpi = targetDensityDpi
-            config.fontScale = 1.0f
+            val (w, h) = resolveContextScreenPixels(base)
+            val config = applyPinnedMetricsToConfiguration(res.configuration, w, h) ?: return base
             return base.createConfigurationContext(config)
         }
     }

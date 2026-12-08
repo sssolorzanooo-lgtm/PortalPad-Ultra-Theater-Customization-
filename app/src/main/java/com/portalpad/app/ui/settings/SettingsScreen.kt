@@ -12227,13 +12227,16 @@ private fun ColorPointEditor(label: String, argb: Long, onChange: (Long) -> Unit
             onDismissRequest = { showDialog = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
-            Box(
-                Modifier
-                    .fillMaxWidth(0.94f)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(PhoneBackground)
-                    .border(1.dp, PhoneSurfaceElevated, RoundedCornerShape(18.dp)),
+            com.portalpad.app.ui.common.FitScreenDialogBox(
+                onDismissOutside = { showDialog = false },
             ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(0.94f)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(PhoneBackground)
+                        .border(1.dp, PhoneSurfaceElevated, RoundedCornerShape(18.dp)),
+                ) {
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -12292,6 +12295,7 @@ private fun ColorPointEditor(label: String, argb: Long, onChange: (Long) -> Unit
                         valueRange = 0f..255f, colors = sliderColors(),
                     )
                 }
+            }
             }
         }
     }
@@ -13515,10 +13519,8 @@ private fun FactoryResetRow() {
                 usePlatformDefaultWidth = false,
             ),
         ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(PhoneBackground.copy(alpha = 0.92f)),
+            com.portalpad.app.ui.common.FitScreenDialogBox(
+                modifier = Modifier.background(PhoneBackground.copy(alpha = 0.92f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(

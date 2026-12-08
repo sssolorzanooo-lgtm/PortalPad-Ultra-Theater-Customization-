@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.portalpad.app.data.RemoteGesturePreset
+import com.portalpad.app.ui.common.FitScreenDialogBox
 import com.portalpad.app.ui.common.GesturePresetIcon
 import com.portalpad.app.ui.theme.PhoneAccent
 import com.portalpad.app.ui.theme.PhoneDanger
@@ -166,10 +167,11 @@ fun GestureGuideDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
+        FitScreenDialogBox {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
             val guideMaxHeight = minOf(560.dp, maxHeight - 32.dp)
             val outsideInteraction = remember { MutableInteractionSource() }
             val guideInteraction = remember { MutableInteractionSource() }
@@ -298,6 +300,7 @@ fun GestureGuideDialog(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 )
             }
+        }
         }
     }
 }
@@ -438,10 +441,11 @@ fun RemoteGestureGuideDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
+        FitScreenDialogBox {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
             val guideMaxHeight = minOf(560.dp, maxHeight - 32.dp)
             val outsideInteraction = remember { MutableInteractionSource() }
             val guideInteraction = remember { MutableInteractionSource() }
@@ -594,6 +598,7 @@ fun RemoteGestureGuideDialog(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 )
             }
+        }
         }
     }
 }

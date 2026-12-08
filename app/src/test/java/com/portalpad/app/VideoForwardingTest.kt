@@ -500,6 +500,38 @@ class VideoForwardingTest {
     }
 
     @Test
+    fun applyPinnedMetricsToConfiguration_syncsScreenDpTo411OnPixelDimensions() {
+        val wideSystemConfig = android.content.res.Configuration().apply {
+            densityDpi = 480
+            fontScale = 1.3f
+            screenWidthDp = 527
+            screenHeightDp = 1173
+            smallestScreenWidthDp = 527
+        }
+
+        val portrait = PinnedDensityActivity.applyPinnedMetricsToConfiguration(
+            baseConfig = wideSystemConfig,
+            widthPx = 1344,
+            heightPx = 2992,
+        )!!
+        assertEquals(523, portrait.densityDpi)
+        assertEquals(1.0f, portrait.fontScale, 0.0001f)
+        assertEquals(411, portrait.screenWidthDp)
+        assertEquals(915, portrait.screenHeightDp)
+        assertEquals(411, portrait.smallestScreenWidthDp)
+
+        val landscape = PinnedDensityActivity.applyPinnedMetricsToConfiguration(
+            baseConfig = wideSystemConfig,
+            widthPx = 2992,
+            heightPx = 1344,
+        )!!
+        assertEquals(523, landscape.densityDpi)
+        assertEquals(915, landscape.screenWidthDp)
+        assertEquals(411, landscape.screenHeightDp)
+        assertEquals(411, landscape.smallestScreenWidthDp)
+    }
+
+    @Test
     fun theaterFullscreenFix_detectsHalfWindowShiftedAndOversizedBounds() {
         assertFalse(
             VideoForwardingHelper.needsTheaterFullscreenFix(

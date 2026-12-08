@@ -1,21 +1,37 @@
 package com.portalpad.app.ui.common
 
 import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.util.DisplayMetrics
+import android.view.Gravity
+import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowManager
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindowProvider
 
 /**
  * Geometry a full-screen overlay needs INSIDE a
@@ -142,3 +158,81 @@ fun rememberRealScreenSizeDp(): DpSize? = rememberDialogGeometry().screen
 /** Convenience for callers that only need the navigation-bar height. */
 @Composable
 fun rememberNavigationBarBottomDp(): Dp = rememberDialogGeometry().navBottom
+
+/**
+ * Shared container for custom `Dialog(properties = DialogProperties(usePlatformDefaultWidth = false))`
+ * popups. Pins the dialog composition to PortalPad's phone UI density, stretches the underlying
+ * dialog `PhoneWindow` cleanly to `MATCH_PARENT` with centered gravity and a transparent window
+ * background, clamps the layout bounds to the real display pixel dimensions from
+ * [rememberDialogGeometry], and optionally handles outside-tap dismissal.
+ */
+@Composable
+fun FitScreenDialogBox(
+    modifier: Modifier = Modifier,
+    onDismissOutside: (() -> Unit)? = null,
+    applySafeDrawingPadding: Boolean = true,
+    contentAlignment: Alignment = Alignment.Center,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = (view.parent as? DialogWindowProvider)?.window
+        if (window != null) {
+            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            window.setLayout(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            window.setGravity(Gravity.CENTER)
+        }
+        onDispose {}
+    }
+
+    PhoneUiDensityScope {
+        val screen = rememberDialogGeometry().screen
+        val maxBoundsModifier = if (screen != null) {
+            Modifier.sizeIn(maxWidth = screen.width, maxHeight = screen.height)
+        } else {
+            Modifier
+        }
+        val outsideModifier = if (onDismissOutside != null) {
+            val outsideInteraction = remember { MutableInteractionSource() }
+            Modifier.clickable(
+                interactionSource = outsideInteraction,
+                indication = null,
+                onClick = onDismissOutside,
+            )
+        } else {
+            Modifier
+        }
+        val safeInsetsModifier = if (applySafeDrawingPadding) {
+            Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
+        } else {
+            Modifier
+        }
+
+        Box(
+            modifier = maxBoundsModifier
+                .fillMaxSize()
+                .then(modifier)
+                .then(outsideModifier)
+                .then(safeInsetsModifier),
+            contentAlignment = contentAlignment,
+        ) {
+            if (onDismissOutside != null) {
+                val cardInteraction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier.clickable(
+                        interactionSource = cardInteraction,
+                        indication = null,
+                        onClick = {},
+                    ),
+                    contentAlignment = contentAlignment,
+                    content = content,
+                )
+            } else {
+                content()
+            }
+        }
+    }
+}

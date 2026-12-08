@@ -15,14 +15,20 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import com.portalpad.app.ui.preview.FullscreenDesktopPreviewHeader
+import com.portalpad.app.ui.preview.FullscreenInteractivePreviewScaffold
 import com.portalpad.app.ui.preview.PinnedDesktopPreviewHeader
 import com.portalpad.app.ui.theme.PortalPadTheme
 import com.portalpad.app.ui.trackpad.DisplaySelectorPill
@@ -224,5 +230,42 @@ class PreviewModeAndDesktopCanvasTest {
         composeRule.onNodeWithText("Tap dock icons", substring = true).assertDoesNotExist()
         composeRule.onNodeWithTag("close_fullscreen_preview_button").performClick()
         assertEquals(1, dismissed)
+    }
+
+    @Test
+    @Config(qualifiers = "w527dp-h1173dp-306dpi")
+    fun fullscreenInteractivePreviewScaffold_fitsWithinPinnedViewportOnWidePixelConfig() {
+        composeRule.setContent {
+            PortalPadTheme {
+                FullscreenInteractivePreviewScaffold(
+                    showTopBar = true,
+                    onToggleTopBar = {},
+                    showWidgets = false,
+                    onToggleWidgets = {},
+                    onRecenterCursor = {},
+                    onDismiss = {},
+                    feedbackMessage = null,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .testTag("simulated_canvas_slot"),
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Display Preview").assertIsDisplayed()
+        composeRule.onNodeWithText("Top Bar").assertIsDisplayed()
+        composeRule.onNodeWithText("Widgets").assertIsDisplayed()
+        composeRule.onNodeWithText("Center Cursor").assertIsDisplayed()
+
+        val rootBounds = composeRule.onNodeWithTag("fullscreen_interactive_preview_dialog").getUnclippedBoundsInRoot()
+        val closeBounds = composeRule.onNodeWithTag("close_fullscreen_preview_button").getUnclippedBoundsInRoot()
+        val canvasBounds = composeRule.onNodeWithTag("simulated_canvas_slot").getUnclippedBoundsInRoot()
+        assertTrue("Expected Close button right edge (${closeBounds.right}) inside root (${rootBounds.right})", closeBounds.right <= rootBounds.right)
+        assertTrue("Expected 16:9 canvas right edge (${canvasBounds.right}) inside root (${rootBounds.right})", canvasBounds.right <= rootBounds.right)
+        assertTrue("Expected root width (${rootBounds.right - rootBounds.left}) <= 420.dp", (rootBounds.right - rootBounds.left) <= 420.dp)
     }
 }

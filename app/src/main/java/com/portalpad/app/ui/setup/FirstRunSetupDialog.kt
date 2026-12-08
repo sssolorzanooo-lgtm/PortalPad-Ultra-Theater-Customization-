@@ -93,6 +93,7 @@ import com.portalpad.app.R
 import com.portalpad.app.data.AccessMode
 import com.portalpad.app.data.PreferencesRepository
 import com.portalpad.app.shizuku.ShizukuManager
+import com.portalpad.app.ui.common.FitScreenDialogBox
 import com.portalpad.app.ui.common.OpenInRow
 import com.portalpad.app.ui.common.PageScrollChevrons
 import com.portalpad.app.ui.common.gitHubDest
@@ -572,15 +573,17 @@ fun FirstRunSetupDialog(
             usePlatformDefaultWidth = false,
         ),
     ) {
-        FirstRunSetupContent(
-            currentStep = currentStep,
-            onSelectStep = { currentStep = it },
-            permissionsState = permissionsUiState,
-            permissionsCallbacks = permissionsCallbacks,
-            restoreState = restoreState,
-            onRestoreFromFile = onRestoreFromFile,
-            onComplete = onComplete,
-        )
+        FitScreenDialogBox(applySafeDrawingPadding = false) {
+            FirstRunSetupContent(
+                currentStep = currentStep,
+                onSelectStep = { currentStep = it },
+                permissionsState = permissionsUiState,
+                permissionsCallbacks = permissionsCallbacks,
+                restoreState = restoreState,
+                onRestoreFromFile = onRestoreFromFile,
+                onComplete = onComplete,
+            )
+        }
     }
 }
 
@@ -843,7 +846,7 @@ private fun FirstRunWelcomeStepBody() {
             }
 
             Text(
-                "PortalPad turns your phone into a controller and desktop launcher for AR glasses and external monitors — creating a customizable workspace on your secondary display while keeping controls at your fingertips.",
+                "PortalPad turns your phone into a controller and desktop launcher for AR/XR glasses and external monitors — creating a customizable workspace on your secondary display while keeping controls at your fingertips.",
                 color = PhoneOnSurface,
                 style = MaterialTheme.typography.bodyMedium,
             )
