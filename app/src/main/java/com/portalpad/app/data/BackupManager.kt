@@ -45,6 +45,7 @@ class BackupManager(private val context: Context) {
         "backup_folder_uri",
         "backup_frequency",
         "backup_last_success",
+        "first_run_setup_completed",
     )
 
     /**

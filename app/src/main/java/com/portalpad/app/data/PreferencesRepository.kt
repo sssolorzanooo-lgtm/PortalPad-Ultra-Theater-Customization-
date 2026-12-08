@@ -464,6 +464,8 @@ class PreferencesRepository(private val context: Context) {
         val BACKUP_DAY = androidx.datastore.preferences.core.intPreferencesKey("backup_day")
         /** Hour-of-day 0-23 in device local time. Default 3 (early morning). */
         val BACKUP_HOUR = androidx.datastore.preferences.core.intPreferencesKey("backup_hour")
+        /** Set true once the user completes or skips the first-time setup popup. */
+        val FIRST_RUN_SETUP_COMPLETED = booleanPreferencesKey("first_run_setup_completed")
     }
 
     /** Exposed for [BackupManager]. Read directly via [androidx.datastore.preferences.core.Preferences] for bulk dumps. */
@@ -1238,6 +1240,10 @@ class PreferencesRepository(private val context: Context) {
             else p[Keys.INPUT_ONLY_DISCONNECTED_AT_MS] = timestampMs
         }
     }
+
+    val firstRunSetupCompleted: Flow<Boolean> = bool(Keys.FIRST_RUN_SETUP_COMPLETED, default = false)
+    suspend fun setFirstRunSetupCompleted(completed: Boolean) =
+        setBool(Keys.FIRST_RUN_SETUP_COMPLETED, completed)
 
     /**
      * Wipe every stored preference. Used by Settings → Diagnostics → Reset

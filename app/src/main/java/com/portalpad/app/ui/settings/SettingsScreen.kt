@@ -3715,7 +3715,7 @@ private fun SideCornerGlyph(corner: com.portalpad.app.data.SideCorner, selected:
 
 /** One checklist row: status icon + title + explanation + (when unmet) action. */
 @Composable
-private fun SetupRequirementRow(
+internal fun SetupRequirementRow(
     met: Boolean,
     title: String,
     detail: String,
@@ -3790,7 +3790,7 @@ private fun SetupRequirementRow(
  *    when "yes"-but-ungranted, the amber lives on the grant sub-row instead.
  */
 @Composable
-private fun SetupAnswerIcon(answer: String, active: Boolean) {
+internal fun SetupAnswerIcon(answer: String, active: Boolean) {
     if (answer.isEmpty()) {
         Box(
             Modifier
@@ -3809,7 +3809,7 @@ private fun SetupAnswerIcon(answer: String, active: Boolean) {
 
 /** Yes/No pill for the setup question. */
 @Composable
-private fun SetupChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun SetupChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .clip(RoundedCornerShape(20.dp))
@@ -4263,19 +4263,6 @@ private fun StartTab(
                         Text("Cancel")
                     }
                 },
-            )
-        }
-
-        CollapsibleCard(title = "DRM & HDCP video notice", defaultExpanded = false) {
-            Text(
-                "DRM-protected video may not play on the external display. In streaming apps you may see a black screen, an HDCP error, or a copyright-protection notice.",
-                color = Color(0xFFB8A66A),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Text(
-                "Turning on System mirror (Display tab) may fix this for some DRM-protected streaming apps.",
-                color = PhoneOnSurfaceMuted,
-                style = MaterialTheme.typography.bodySmall,
             )
         }
 
@@ -10788,6 +10775,12 @@ private fun DisplayTab(
             )
         }
 
+        Box(Modifier.fillMaxWidth().testTag("display_drm_hdcp_notice_section")) {
+            SectionCard(title = "DRM & HDCP video notice") {
+                DrmHdcpNoticeBody()
+            }
+        }
+
         var showResetConfirm by remember { mutableStateOf(false) }
         ResetToDefaultsButton("Reset Display to Defaults") { showResetConfirm = true }
         if (showResetConfirm) {
@@ -12641,7 +12634,7 @@ private fun MirrorFacet(label: String, value: String, active: Boolean, asterisk:
 }
 
 @Composable
-private fun SectionCard(
+internal fun SectionCard(
     title: String,
     pill: @Composable (() -> Unit)? = null,
     centeredTitleNoDot: Boolean = false,
@@ -12705,7 +12698,7 @@ private fun SectionCard(
  * [SectionCard], so swapping one for the other is mechanical.
  */
 @Composable
-private fun CollapsibleCard(
+internal fun CollapsibleCard(
     title: String,
     defaultExpanded: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
@@ -13094,7 +13087,7 @@ private fun ResourceLinkButton(iconRes: Int, label: String, onClick: () -> Unit)
 }
 
 /** Open a web URL in the browser. */
-private fun openUrl(ctx: android.content.Context, url: String) {
+internal fun openUrl(ctx: android.content.Context, url: String) {
     runCatching {
         ctx.startActivity(
             android.content.Intent(
@@ -13276,7 +13269,7 @@ private fun AutoDisableRow() {
 }
 
 @Composable
-private fun AccessModeSelector(
+internal fun AccessModeSelector(
     accessMode: AccessMode,
     shizukuReady: Boolean,
     rootReady: Boolean,
@@ -13705,7 +13698,21 @@ internal suspend fun runEnableAllRequiredSettings(
 }
 
 @Composable
-private fun EnableAllRequiredSettingsButton(
+internal fun DrmHdcpNoticeBody() {
+    Text(
+        "DRM-protected video may not play on the external display. In streaming apps you may see a black screen, an HDCP error, or a copyright-protection notice.",
+        color = Color(0xFFB8A66A),
+        style = MaterialTheme.typography.bodySmall,
+    )
+    Text(
+        "Turning on System mirror (Display tab) may fix this for some DRM-protected streaming apps.",
+        color = PhoneOnSurfaceMuted,
+        style = MaterialTheme.typography.bodySmall,
+    )
+}
+
+@Composable
+internal fun EnableAllRequiredSettingsButton(
     privilegeReady: Boolean,
     busy: Boolean,
     note: String?,

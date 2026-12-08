@@ -39,7 +39,11 @@ import com.portalpad.app.ui.settings.SettingsScreen
 import com.portalpad.app.ui.theme.PortalPadTheme
 import com.portalpad.app.data.AccessMode
 import com.portalpad.app.shizuku.ShizukuManager
+import com.portalpad.app.ui.setup.BackupRestoreState
+import com.portalpad.app.ui.setup.FirstRunSetupDialog
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MainActivity : PinnedDensityActivity() {
@@ -54,6 +58,7 @@ class MainActivity : PinnedDensityActivity() {
     private val showBeamAirCastingDialog = mutableStateOf(false)
     private val beamAirCastingRootReady = mutableStateOf(false)
     private val beamAirCastingBusy = mutableStateOf(false)
+    private val firstRunRestoreState = mutableStateOf<BackupRestoreState>(BackupRestoreState.Idle)
     private var beamAirCastingProceedAction: () -> Unit = {}
     private var pixelGuardDisplayListenerRegistered = false
     private var pixelServiceStartRequested = false
@@ -96,9 +101,22 @@ class MainActivity : PinnedDensityActivity() {
     private val restorePicker = registerForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri: Uri? ->
-        if (uri == null) return@registerForActivityResult
+        if (uri == null) {
+            if (firstRunRestoreState.value is BackupRestoreState.InProgress) {
+                firstRunRestoreState.value = BackupRestoreState.Idle
+            }
+            return@registerForActivityResult
+        }
+        firstRunRestoreState.value = BackupRestoreState.InProgress
         lifecycleScope.launch {
             val ok = BackupManager(this@MainActivity).restoreFrom(uri)
+            firstRunRestoreState.value = if (ok) {
+                BackupRestoreState.Success(
+                    "Backup restored successfully. Tap Finish when you're ready to open PortalPad.",
+                )
+            } else {
+                BackupRestoreState.Error("Restore failed — file may be invalid or unreadable.")
+            }
             toast(if (ok) "Settings restored — restart app to fully apply"
                   else "Restore failed — file may be invalid or unreadable")
         }
@@ -295,6 +313,31 @@ class MainActivity : PinnedDensityActivity() {
                         },
                         onChoosePortalPad = {
                             app.resolveReconnectPrompt(useInputOnly = false)
+                        },
+                    )
+                }
+
+                val firstRunCompletedState by androidx.compose.runtime.remember {
+                    app.prefs.rawDataStore.data
+                        .map { it[PreferencesRepository.Keys.FIRST_RUN_SETUP_COMPLETED] ?: false }
+                        .distinctUntilChanged()
+                }.collectAsState(initial = null)
+                var firstRunDismissedLocally by androidx.compose.runtime.remember {
+                    mutableStateOf(false)
+                }
+                if (!openPrivilege && !openSetup && !openControls &&
+                    firstRunCompletedState == false && !firstRunDismissedLocally
+                ) {
+                    FirstRunSetupDialog(
+                        restoreState = firstRunRestoreState.value,
+                        onRestoreFromFile = {
+                            restorePicker.launch(arrayOf("application/json", "*/*"))
+                        },
+                        onComplete = {
+                            firstRunDismissedLocally = true
+                            lifecycleScope.launch {
+                                app.prefs.setFirstRunSetupCompleted(true)
+                            }
                         },
                     )
                 }
