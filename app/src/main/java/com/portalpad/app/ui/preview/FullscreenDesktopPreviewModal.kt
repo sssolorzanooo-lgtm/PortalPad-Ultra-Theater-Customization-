@@ -94,60 +94,13 @@ fun PinnedDesktopPreviewCard(
             .testTag("pinned_desktop_preview_card"),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(
-                        if (externalDisplayConnected) PhonePrimary.copy(alpha = 0.25f)
-                        else Color(0x33FFB547),
-                    )
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-            ) {
-                Text(
-                    text = if (externalDisplayConnected) "LIVE 16:9 + GLASSES" else "PREVIEW \u00B7 16:9",
-                    color = if (externalDisplayConnected) PhonePrimaryBright else Color(0xFFFFB547),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            Text(
-                text = captionHint ?: "Simulated external display",
-                color = PhoneOnSurfaceMuted,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(
-                onClick = { collapsed = !collapsed },
-                modifier = Modifier
-                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                    .testTag("preview_collapse_toggle"),
-            ) {
-                Icon(
-                    imageVector = if (collapsed) Icons.Default.ExpandMore else Icons.Default.ExpandLess,
-                    contentDescription = if (collapsed) "Show preview" else "Collapse preview",
-                    tint = PhoneOnSurfaceMuted,
-                )
-            }
-            IconButton(
-                onClick = { fullscreenOpen = true },
-                modifier = Modifier
-                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                    .testTag("expand_desktop_preview_button"),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.OpenInFull,
-                    contentDescription = "Expand interactive preview",
-                    tint = PhoneAccent,
-                )
-            }
-        }
+        PinnedDesktopPreviewHeader(
+            externalDisplayConnected = externalDisplayConnected,
+            captionHint = captionHint,
+            collapsed = collapsed,
+            onToggleCollapse = { collapsed = !collapsed },
+            onExpand = { fullscreenOpen = true },
+        )
 
         AnimatedVisibility(
             visible = !collapsed,
@@ -226,39 +179,7 @@ fun FullscreenInteractivePreviewDialog(
                 .testTag("fullscreen_interactive_preview_dialog"),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = "Interactive Display Preview",
-                        color = PhoneOnSurface,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = "Tap dock icons, folders, top bar, notifications, or widgets",
-                        color = PhoneOnSurfaceMuted,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        .testTag("close_fullscreen_preview_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close interactive preview",
-                        tint = PhoneOnSurface,
-                    )
-                }
-            }
+            FullscreenDesktopPreviewHeader(onDismiss = onDismiss)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -399,6 +320,103 @@ fun FullscreenInteractivePreviewDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun PinnedDesktopPreviewHeader(
+    externalDisplayConnected: Boolean,
+    captionHint: String?,
+    collapsed: Boolean,
+    onToggleCollapse: () -> Unit,
+    onExpand: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(
+                    if (externalDisplayConnected) PhonePrimary.copy(alpha = 0.25f)
+                    else Color(0x33FFB547),
+                )
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+        ) {
+            Text(
+                text = if (externalDisplayConnected) "LIVE \u00B7 GLASSES" else "PREVIEW",
+                color = if (externalDisplayConnected) PhonePrimaryBright else Color(0xFFFFB547),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        if (!captionHint.isNullOrBlank()) {
+            Text(
+                text = captionHint,
+                color = PhoneOnSurfaceMuted,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
+        IconButton(
+            onClick = onToggleCollapse,
+            modifier = Modifier
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .testTag("preview_collapse_toggle"),
+        ) {
+            Icon(
+                imageVector = if (collapsed) Icons.Default.ExpandMore else Icons.Default.ExpandLess,
+                contentDescription = if (collapsed) "Show preview" else "Collapse preview",
+                tint = PhoneOnSurfaceMuted,
+            )
+        }
+        IconButton(
+            onClick = onExpand,
+            modifier = Modifier
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .testTag("expand_desktop_preview_button"),
+        ) {
+            Icon(
+                imageVector = Icons.Default.OpenInFull,
+                contentDescription = "Expand interactive preview",
+                tint = PhoneAccent,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun FullscreenDesktopPreviewHeader(onDismiss: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = "Display Preview",
+            color = PhoneOnSurface,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(
+            onClick = onDismiss,
+            modifier = Modifier
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .testTag("close_fullscreen_preview_button"),
+        ) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Close interactive preview",
+                tint = PhoneOnSurface,
+            )
         }
     }
 }

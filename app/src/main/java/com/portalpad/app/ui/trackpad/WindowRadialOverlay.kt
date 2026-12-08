@@ -67,7 +67,11 @@ import kotlinx.coroutines.launch
  * the tested handlers — closeAll runs directly since the two-tap arm is the confirm.
  */
 @Composable
-fun WindowRadialOverlay(onDismiss: () -> Unit) {
+fun WindowRadialOverlay(
+    onDismiss: () -> Unit,
+    previewMode: Boolean = false,
+    onPreviewAction: ((String) -> Unit)? = null,
+) {
     val app = PortalPadApp.instance
     val snap by app.windowMonitor.snapshot.collectAsState()
     val session by app.prefs.lastSession.collectAsState(initial = null)
@@ -93,18 +97,23 @@ fun WindowRadialOverlay(onDismiss: () -> Unit) {
             !app.freeform.isMaximizedPackage(it.packageName)
     }
 
-    fun isLive(id: String): Boolean = when (id) {
-        "arrangeEvenly", "arrangeInOrder", "stack" -> count >= 2
-        "restoreSession" -> hasSession
-        "restoreFreeform" -> hasMaximized
-        "maximize" -> maximizable >= 1
-        "windowTopBar" -> count >= 1 && hasCaption
-        else -> count >= 1 // minimize, closeAll
+    fun isLive(id: String): Boolean = if (previewMode) {
+        true
+    } else {
+        when (id) {
+            "arrangeEvenly", "arrangeInOrder", "stack" -> count >= 2
+            "restoreSession" -> hasSession
+            "restoreFreeform" -> hasMaximized
+            "maximize" -> maximizable >= 1
+            "windowTopBar" -> count >= 1 && hasCaption
+            else -> count >= 1 // minimize, closeAll
+        }
     }
 
     var armed by remember { mutableStateOf<String?>(null) }
     var feedback by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(hasCaption, count) {
+    LaunchedEffect(hasCaption, count, previewMode) {
+        if (previewMode) return@LaunchedEffect
         if (!hasCaption && armed == "windowTopBar") armed = null
         feedback = when {
             hasCaption -> null
@@ -116,12 +125,17 @@ fun WindowRadialOverlay(onDismiss: () -> Unit) {
 
     fun fire(id: String) {
         com.portalpad.app.PortalPadApp.instance.injector.buzz(longPress = true)
-        PortalPadForegroundService.runWindowAction(id)
+        if (previewMode) {
+            val label = META[id]?.second ?: id
+            onPreviewAction?.invoke("Window action: $label (preview)")
+        } else {
+            PortalPadForegroundService.runWindowAction(id)
+        }
         onDismiss()
     }
 
     fun tap(id: String) {
-        if (id == "windowTopBar" && !isLive(id)) {
+        if (!previewMode && id == "windowTopBar" && !isLive(id)) {
             com.portalpad.app.PortalPadApp.instance.injector.buzz(longPress = false)
             armed = null
             feedback = if (count == 0) {
@@ -141,10 +155,14 @@ fun WindowRadialOverlay(onDismiss: () -> Unit) {
         }
     }
 
-    val countText = when (count) {
-        0 -> "No windows open"
-        1 -> "1 window open"
-        else -> "$count windows open"
+    val countText = if (previewMode) {
+        "Preview mode (simulated windows)"
+    } else {
+        when (count) {
+            0 -> "No windows open"
+            1 -> "1 window open"
+            else -> "$count windows open"
+        }
     }
 
     // Stay in TrackpadActivity's full-display window. Pixel limits a Compose
@@ -262,6 +280,9 @@ fun WindowRadialOverlay(onDismiss: () -> Unit) {
                                     }
                                     // Leaving desktop mode makes the wheel stale: its
                                     // opener (the Arrange pill) disappears with the mode.
+                                    if (previewMode) {
+                                        onPreviewAction?.invoke("Switched to theater mode (preview)")
+                                    }
                                     onDismiss()
                                 }
                             }) { Text("Continue") }

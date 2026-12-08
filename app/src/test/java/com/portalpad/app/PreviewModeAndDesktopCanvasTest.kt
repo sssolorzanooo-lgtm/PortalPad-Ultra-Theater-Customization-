@@ -15,9 +15,26 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.portalpad.app.ui.preview.FullscreenDesktopPreviewHeader
+import com.portalpad.app.ui.preview.PinnedDesktopPreviewHeader
+import com.portalpad.app.ui.theme.PortalPadTheme
+import com.portalpad.app.ui.trackpad.DisplaySelectorPill
+import org.junit.Assert.assertFalse
+import org.junit.Rule
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class PreviewModeAndDesktopCanvasTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
 
     @Test
     fun previewCursorState_movesClampsClicksAndRecentersCleanly() {
@@ -136,5 +153,76 @@ class PreviewModeAndDesktopCanvasTest {
         val intent = Intent().putExtra(TrackpadActivity.EXTRA_PREVIEW_MODE, true)
         assertTrue(intent.getBooleanExtra(TrackpadActivity.EXTRA_PREVIEW_MODE, false))
         assertEquals(5, DesktopPreviewFocus.entries.size)
+    }
+
+    @Test
+    fun previewModeHelpers_exposePreviewDisplayLabelAndKeepOverlaysOpenOffline() {
+        assertEquals(
+            "Preview Display (1920\u00d71080)",
+            resolveEffectiveDisplayLabel(displayLabel = null, previewMode = true),
+        )
+        assertEquals(
+            "HDMI (1920\u00d71080)",
+            resolveEffectiveDisplayLabel(displayLabel = "HDMI (1920\u00d71080)", previewMode = true),
+        )
+        assertEquals(
+            null,
+            resolveEffectiveDisplayLabel(displayLabel = null, previewMode = false),
+        )
+
+        assertFalse(shouldAutoDismissExternalOverlays(previewMode = true, displayId = null))
+        assertTrue(shouldAutoDismissExternalOverlays(previewMode = false, displayId = null))
+        assertFalse(shouldAutoDismissExternalOverlays(previewMode = false, displayId = 2))
+    }
+
+    @Test
+    fun displaySelectorPill_showsPreviewLabelAndHandlesClick() {
+        var clicks = 0
+        composeRule.setContent {
+            PortalPadTheme {
+                DisplaySelectorPill(
+                    label = "Preview Display (1920\u00d71080)",
+                    onClick = { clicks++ },
+                    modifier = Modifier.testTag("display_selector_pill"),
+                )
+            }
+        }
+        composeRule.onNodeWithText("Preview Display (1920\u00d71080)").assertIsDisplayed()
+        composeRule.onNodeWithTag("display_selector_pill").performClick()
+        assertEquals(1, clicks)
+    }
+
+    @Test
+    fun pinnedDesktopPreviewHeader_displaysJustPreviewWithoutLiveCaptionText() {
+        composeRule.setContent {
+            PortalPadTheme {
+                PinnedDesktopPreviewHeader(
+                    externalDisplayConnected = false,
+                    captionHint = null,
+                    collapsed = false,
+                    onToggleCollapse = {},
+                    onExpand = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("PREVIEW").assertIsDisplayed()
+        composeRule.onNodeWithText("Live 16:9 preview", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("preview_collapse_toggle").assertIsDisplayed()
+        composeRule.onNodeWithTag("expand_desktop_preview_button").assertIsDisplayed()
+    }
+
+    @Test
+    fun fullscreenDesktopPreviewHeader_displaysJustDisplayPreview() {
+        var dismissed = 0
+        composeRule.setContent {
+            PortalPadTheme {
+                FullscreenDesktopPreviewHeader(onDismiss = { dismissed++ })
+            }
+        }
+        composeRule.onNodeWithText("Display Preview").assertIsDisplayed()
+        composeRule.onNodeWithText("Interactive Display Preview").assertDoesNotExist()
+        composeRule.onNodeWithText("Tap dock icons", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("close_fullscreen_preview_button").performClick()
+        assertEquals(1, dismissed)
     }
 }

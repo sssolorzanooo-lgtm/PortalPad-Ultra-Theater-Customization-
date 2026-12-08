@@ -6056,7 +6056,7 @@ private fun ButtonsTab(onPickHome: () -> Unit, onPickBack: () -> Unit, scrollToT
         }
         SectionCard(title = "Controls preview") {
             Text(
-                "Test Touchpad, Air Mouse, Remote, and Home/Back controls offline against a simulated 16:9 cursor canvas without glasses connected.",
+                "Test Touchpad, Air Mouse, Remote, and all menus, popups, and controls offline without glasses connected.",
                 color = PhoneOnSurfaceMuted,
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -6093,17 +6093,6 @@ private fun ButtonsTab(onPickHome: () -> Unit, onPickBack: () -> Unit, scrollToT
                 )
             }
         }
-        if (!serviceRunning) {
-            SectionCard(title = "Input Mode") {
-                ToggleRowWithDesc(
-                    label = "Input-only mode (Pixel Desktop / DeX)",
-                    desc = "Send touchpad, air mouse, and external mouse input directly to the native external desktop without wrapping in PortalPad's display or dock overlays.",
-                    key = PreferencesRepository.Keys.INPUT_ONLY_MODE,
-                    default = false,
-                    testTag = "input_only_mode_toggle",
-                )
-            }
-        }
         SectionCard(title = "Input devices") {
             val collapsible: @Composable (String, @Composable () -> Unit) -> Unit =
                 { title, content ->
@@ -6112,6 +6101,7 @@ private fun ButtonsTab(onPickHome: () -> Unit, onPickBack: () -> Unit, scrollToT
                     Row(
                         Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { open = !open }
                             .padding(vertical = 10.dp, horizontal = 4.dp),
@@ -6176,6 +6166,17 @@ private fun ButtonsTab(onPickHome: () -> Unit, onPickBack: () -> Unit, scrollToT
             }
             collapsible("External mouse (Beta)") {
                 ExternalMouseControls()
+            }
+            if (!serviceRunning) {
+                collapsible("Input-Only Mode") {
+                    ToggleRowWithDesc(
+                        label = "Input-only mode (Pixel Desktop / DeX)",
+                        desc = "Send touchpad, air mouse, and external mouse input directly to the native external desktop without wrapping in PortalPad's display or dock overlays.",
+                        key = PreferencesRepository.Keys.INPUT_ONLY_MODE,
+                        default = false,
+                        testTag = "input_only_mode_toggle",
+                    )
+                }
             }
         }
         ThreeFingerGesturesSection()
@@ -9478,11 +9479,6 @@ private fun DockCustomizationPage(onBack: () -> Unit) {
                 PinnedDesktopPreviewCard(
                     focus = DesktopPreviewFocus.DOCK,
                     externalDisplayConnected = externalDisplayId != null,
-                    captionHint = if (externalDisplayId != null) {
-                        "Live on external display & 16:9 canvas"
-                    } else {
-                        "Live 16:9 preview — updates as you edit"
-                    },
                 )
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -9819,11 +9815,6 @@ private fun TopBarCustomizationPage(onBack: () -> Unit) {
                 PinnedDesktopPreviewCard(
                     focus = DesktopPreviewFocus.TOP_BAR,
                     externalDisplayConnected = externalDisplayId != null,
-                    captionHint = if (externalDisplayId != null) {
-                        "Live on external display & 16:9 canvas"
-                    } else {
-                        "Live 16:9 preview — top bar & reveal zone"
-                    },
                 )
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -10037,11 +10028,7 @@ private fun FolderWindowCustomizationPage(onBack: () -> Unit) {
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
-                val previewHint = when {
-                    !hasFolder -> "Create a dock folder in Manage Dock to populate"
-                    externalDisplayId != null -> "Live on external display & 16:9 canvas"
-                    else -> "Live 16:9 preview — showing your first folder"
-                }
+                val previewHint = if (!hasFolder) "Create a dock folder in Manage Dock to populate" else null
                 PinnedDesktopPreviewCard(
                     focus = DesktopPreviewFocus.FOLDER_WINDOW,
                     externalDisplayConnected = externalDisplayId != null,
@@ -10377,7 +10364,7 @@ private fun DisplayTab(
             }
         }
 
-        CollapsibleCard(title = "Session & connect", defaultExpanded = true) {
+        CollapsibleCard(title = "Session & connect", defaultExpanded = false) {
             val autoLaunchEntry = (autoLaunch as? com.portalpad.app.data.AutoLaunch.Launch)?.entry
             val autoLaunchLabel = when (val a = autoLaunch) {
                 com.portalpad.app.data.AutoLaunch.Wallpaper -> "Wallpaper (default)"
@@ -11694,11 +11681,6 @@ private fun WidgetOverlayCustomizationPage(onBack: () -> Unit) {
                 PinnedDesktopPreviewCard(
                     focus = DesktopPreviewFocus.WIDGET_OVERLAY,
                     externalDisplayConnected = externalDisplayId != null,
-                    captionHint = if (externalDisplayId != null) {
-                        "Live on external display & 16:9 canvas"
-                    } else {
-                        "Live 16:9 preview — scrim & ${cfg.widgets.size} widget slot(s)"
-                    },
                 )
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {

@@ -95,13 +95,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.res.stringResource
 import com.portalpad.app.data.MirrorKeepAwakeMode
-import com.portalpad.app.ui.preview.DesktopPreviewFocus
 import com.portalpad.app.ui.preview.PreviewCursorState
-import com.portalpad.app.ui.preview.SimulatedDesktopCanvas
 import com.portalpad.app.ui.theme.PhoneAccent
 import com.portalpad.app.ui.theme.PhonePrimaryBright
 import com.portalpad.app.ui.theme.PhonePrimaryDim
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.sizeIn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collectLatest
@@ -1458,8 +1455,8 @@ private fun TrackpadScreen(
     // capture behind the banner.
     var showWindowWheel by remember { mutableStateOf(false) }
     val physIdForQr by app.physicalExternalDisplayId.collectAsState()
-    androidx.compose.runtime.LaunchedEffect(physIdForQr) {
-        if (physIdForQr == null) {
+    androidx.compose.runtime.LaunchedEffect(physIdForQr, previewMode) {
+        if (shouldAutoDismissExternalOverlays(previewMode, physIdForQr)) {
             showQrScanner = false
             // Both wheels dismiss too. Everything a wheel launches targets the
             // display that just left, so self-dismissal is the honest state and
@@ -2313,14 +2310,10 @@ private fun TrackpadScreen(
                     launchSettingsOnPhone(app, android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
                 }
             },
-            theaterActive = !previewMode && theaterModeConfig.isFramingDisplay(),
+            theaterActive = theaterModeConfig.isFramingDisplay(),
             onTheaterClick = {
-                if (previewMode) {
-                    previewCursor?.showAction("Theater Mode (available when glasses connect)")
-                } else {
-                    showSideModeMenu.value = false
-                    showTheaterMenu.value = !showTheaterMenu.value
-                }
+                showSideModeMenu.value = false
+                showTheaterMenu.value = !showTheaterMenu.value
             },
             theaterMenuContent = {
                 if (showTheaterMenu.value) {
@@ -2330,12 +2323,14 @@ private fun TrackpadScreen(
                         onSelectOff = {
                             injector.buzz(longPress = false)
                             showTheaterMenu.value = false
+                            if (previewMode) previewCursor?.showAction("Theater: Fullscreen (preview)")
                             scope.launch {
                                 app.prefs.setTheaterModeConfig(theaterModeConfig.withOff())
                             }
                         },
                         onSelectRoom = { room ->
                             injector.buzz(longPress = false)
+                            if (previewMode) previewCursor?.showAction("Theater: ${room.title} (preview)")
                             scope.launch {
                                 app.prefs.resetSideModeEnabledForAllInterfaces()
                                 app.prefs.setTheaterModeConfig(
@@ -2344,6 +2339,7 @@ private fun TrackpadScreen(
                             }
                         },
                         onChangeZoom = { pct ->
+                            if (previewMode) previewCursor?.showAction("Theater zoom: $pct% (preview)")
                             scope.launch {
                                 app.prefs.resetSideModeEnabledForAllInterfaces()
                                 app.prefs.setTheaterModeConfig(theaterModeConfig.withZoom(pct))
@@ -2462,8 +2458,8 @@ private fun TrackpadScreen(
             }
         }
 
-        LaunchedEffect(displayLabel) {
-            if (displayLabel == null) {
+        LaunchedEffect(displayLabel, previewMode) {
+            if (shouldAutoDismissExternalOverlays(previewMode, if (displayLabel != null) 1 else null)) {
                 showSideModeMenu.value = false
                 showTheaterMenu.value = false
             }
@@ -2497,7 +2493,7 @@ private fun TrackpadScreen(
                 }
                 Text(
                     text = previewCursor.feedbackMessage?.takeIf { it.isNotBlank() }
-                        ?: "Simulated cursor \u2022 offline test",
+                        ?: "Offline preview \u2022 tap controls to test popups",
                     color = PhoneOnSurfaceMuted,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
@@ -2506,11 +2502,11 @@ private fun TrackpadScreen(
                 )
                 Box(
                     modifier = Modifier
-                        .sizeIn(minWidth = 48.dp, minHeight = 40.dp)
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(com.portalpad.app.ui.theme.PhoneSurfaceElevated)
                         .clickable { trackpadActivity?.finish() }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                         .testTag("preview_mode_exit_button"),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -2522,25 +2518,10 @@ private fun TrackpadScreen(
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(152.dp)
-                    .testTag("preview_mini_canvas"),
-                contentAlignment = Alignment.Center,
-            ) {
-                SimulatedDesktopCanvas(
-                    focus = DesktopPreviewFocus.FULL_INTERACTIVE,
-                    cursorState = previewCursor,
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .border(1.dp, PhonePrimaryDim, RoundedCornerShape(12.dp)),
-                )
-            }
-        } else if (displayLabel != null) {
+        }
+
+        val effectiveDisplayLabel = resolveEffectiveDisplayLabel(displayLabel, previewMode)
+        if (effectiveDisplayLabel != null) {
             Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -2548,13 +2529,15 @@ private fun TrackpadScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 DisplaySelectorPill(
-                    label = displayLabel,
+                    label = effectiveDisplayLabel,
                     onClick = {
                         showSideModeMenu.value = false
                         showTheaterMenu.value = false
                         showDisplaySubpage.value = true
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("display_selector_pill"),
                 )
                 com.portalpad.app.ui.trackpad.SideModeQuickButton(
                     config = sideModeConfig,
@@ -2569,18 +2552,21 @@ private fun TrackpadScreen(
                     onSelectOff = {
                         injector.buzz(longPress = false)
                         showSideModeMenu.value = false
+                        if (previewMode) previewCursor?.showAction("Side Mode: Fullscreen (preview)")
                         scope.launch {
                             app.prefs.setSideModeConfig(sideModeConfig.withAllDisabled())
                         }
                     },
                     onSelectCorner = { corner ->
                         injector.buzz(longPress = false)
+                        if (previewMode) previewCursor?.showAction("Side Mode: ${corner.name} (preview)")
                         scope.launch {
                             app.prefs.disableActiveTheaterRoom()
                             app.prefs.setSideModeConfig(sideModeConfig.withAllCorner(corner))
                         }
                     },
                     onChangeSize = { corner, pct ->
+                        if (previewMode) previewCursor?.showAction("Side Mode: ${corner.name} $pct% (preview)")
                         scope.launch {
                             app.prefs.disableActiveTheaterRoom()
                             app.prefs.setSideModeConfig(
@@ -2880,14 +2866,8 @@ private fun TrackpadScreen(
                 showClickButtons = showClickButtons,
                 // Tap opens the radial window-actions menu (arrange evenly is its
                 // one-tap center). Long-press mirrors tap, so the gesture is gone.
-                onArrange = {
-                    if (previewMode) previewCursor?.showAction("Arrange windows (preview)")
-                    else showWindowWheel = true
-                },
-                onArrangeLongPress = {
-                    if (previewMode) previewCursor?.showAction("Arrange windows (preview)")
-                    else showWindowWheel = true
-                },
+                onArrange = { showWindowWheel = true },
+                onArrangeLongPress = { showWindowWheel = true },
             )
         }
 
@@ -2924,16 +2904,20 @@ private fun TrackpadScreen(
                     }
                 }
             },
-            onAppDrawer = {
-                if (previewMode) {
-                    previewCursor?.showAction("Quick Wheel / App Drawer (preview)")
-                } else {
-                    showQuickWheel = true
-                }
-            },
+            onAppDrawer = { showQuickWheel = true },
             onKeyboard = if (showKeyboardButton) ({
                 if (previewMode) {
-                    previewCursor?.showAction("Keyboard action (preview)")
+                    when {
+                        portalPadKbFloating && android.provider.Settings.canDrawOverlays(app) -> {
+                            com.portalpad.app.presentation.FloatingKeyboardOverlay.toggle(app)
+                            previewCursor?.showAction("Floating keyboard toggled (preview)")
+                        }
+                        portalPadKbFloating || portalPadKbOnDisplay || portalPadKbVoice -> {
+                            previewCursor?.showAction("Opening typing page (preview)")
+                            openTypingPageFromKeyboardButton(app)
+                        }
+                        else -> openPageForCurrentFamily()
+                    }
                 } else {
                     android.util.Log.i(
                         "PortalPadNativeKb",
@@ -3151,7 +3135,13 @@ private fun TrackpadScreen(
 
     if (showAppDrawer) {
         com.portalpad.app.ui.trackpad.AppDrawerSheet(
-            onLaunch = { entry -> launchEntry(entry, injector) },
+            onLaunch = { entry ->
+                if (previewMode) {
+                    previewCursor?.showAction("App Drawer \u2192 ${entry.label} (preview launch)")
+                } else {
+                    launchEntry(entry, injector)
+                }
+            },
             onDismiss = { showAppDrawer = false },
         )
     }
@@ -3210,7 +3200,11 @@ private fun TrackpadScreen(
                 .asPaddingValues().calculateBottomPadding(),
             onLaunchSlot = { entry ->
                 showQuickWheel = false
-                launchEntry(entry, injector)
+                if (previewMode) {
+                    previewCursor?.showAction("Quick Wheel \u2192 ${entry.label} (preview launch)")
+                } else {
+                    launchEntry(entry, injector)
+                }
             },
             onAssignSlot = { index ->
                 showQuickWheel = false
@@ -3226,19 +3220,31 @@ private fun TrackpadScreen(
             },
             onWidgetOverlay = {
                 showQuickWheel = false
-                com.portalpad.app.service.PortalPadForegroundService.toggleWidgetOverlayPanel()
+                if (previewMode) {
+                    previewCursor?.showAction("Widget Overlay toggled (preview)")
+                } else {
+                    com.portalpad.app.service.PortalPadForegroundService.toggleWidgetOverlayPanel()
+                }
             },
             onWidgetOverlayEdit = {
                 // Long-press: open the layer STRAIGHT INTO edit mode. The edit
                 // request is buffered, so it works whether the layer is already
                 // up or about to be shown.
                 showQuickWheel = false
-                com.portalpad.app.PortalPadApp.instance.requestWidgetOverlayEdit()
-                com.portalpad.app.service.PortalPadForegroundService.showWidgetOverlayPanel()
+                if (previewMode) {
+                    previewCursor?.showAction("Widget Overlay edit mode (preview)")
+                } else {
+                    com.portalpad.app.PortalPadApp.instance.requestWidgetOverlayEdit()
+                    com.portalpad.app.service.PortalPadForegroundService.showWidgetOverlayPanel()
+                }
             },
             onNotifications = {
                 showQuickWheel = false
-                com.portalpad.app.service.PortalPadForegroundService.toggleNotificationPanel()
+                if (previewMode) {
+                    previewCursor?.showAction("Expand Notifications (preview)")
+                } else {
+                    com.portalpad.app.service.PortalPadForegroundService.toggleNotificationPanel()
+                }
             },
             permissionIssues = permissionIssues,
             onQrScan = {
@@ -3266,7 +3272,11 @@ private fun TrackpadScreen(
                         onOpenOnDisplay = { url ->
                             showQrScanner = false
                             showQuickWheel = false
-                            openUrlOnExternalDisplay(app, injector, url)
+                            if (previewMode) {
+                                previewCursor?.showAction("QR Open on display: $url (preview)")
+                            } else {
+                                openUrlOnExternalDisplay(app, injector, url)
+                            }
                         },
                         onJoinWifi = { r ->
                             showQrScanner = false
@@ -3293,6 +3303,8 @@ private fun TrackpadScreen(
     if (showWindowWheel) {
         com.portalpad.app.ui.trackpad.WindowRadialOverlay(
             onDismiss = { showWindowWheel = false },
+            previewMode = previewMode,
+            onPreviewAction = { msg -> previewCursor?.showAction(msg) },
         )
     }
 
@@ -3331,8 +3343,8 @@ private fun TrackpadScreen(
     // When the external display disconnects, dismiss the radial + app-drawer
     // overlays. They act on the external display's windows/apps — useless once
     // it is gone — so closing them lets the DisconnectBanner below replace them.
-    androidx.compose.runtime.LaunchedEffect(externalDisplayId) {
-        if (externalDisplayId == null) {
+    androidx.compose.runtime.LaunchedEffect(externalDisplayId, previewMode) {
+        if (shouldAutoDismissExternalOverlays(previewMode, externalDisplayId)) {
             showWindowWheel = false
             showQuickWheel = false
         }
@@ -3598,6 +3610,12 @@ private fun resolveDisplayLabel(app: PortalPadApp, id: Int): String? {
     val metrics = android.util.DisplayMetrics().also { display.getRealMetrics(it) }
     return "$name (${metrics.widthPixels}×${metrics.heightPixels})"
 }
+
+internal fun resolveEffectiveDisplayLabel(displayLabel: String?, previewMode: Boolean): String? =
+    displayLabel ?: if (previewMode) "Preview Display (1920\u00d71080)" else null
+
+internal fun shouldAutoDismissExternalOverlays(previewMode: Boolean, displayId: Int?): Boolean =
+    !previewMode && displayId == null
 
 /** Open a scanned URL on the EXTERNAL display (falls back to the phone when no
  *  external display / privilege — same constraints as launchEntry). */
