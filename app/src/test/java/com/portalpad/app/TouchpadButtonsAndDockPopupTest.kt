@@ -21,6 +21,8 @@ import com.portalpad.app.data.PreferencesRepository
 import com.portalpad.app.data.RunningTask
 import com.portalpad.app.data.TheaterModeConfig
 import com.portalpad.app.data.TheaterRoom
+import com.portalpad.app.service.ElevatedAccess
+import com.portalpad.app.service.InputInjector
 import com.portalpad.app.ui.common.AttachedDropdownBox
 import com.portalpad.app.ui.common.CompactMenuRow
 import com.portalpad.app.ui.dock.CloseTaskConfirmOverlay
@@ -34,7 +36,9 @@ import com.portalpad.app.ui.dock.rememberPopupRevealAlpha
 import com.portalpad.app.ui.theme.PortalPadTheme
 import com.portalpad.app.ui.trackpad.TheaterModeQuickMenuPopup
 import com.portalpad.app.ui.trackpad.TrackpadClickButtons
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -353,5 +357,52 @@ class TouchpadButtonsAndDockPopupTest {
         assertEquals(1, canceled)
         assertEquals(0, confirmed)
         composeRule.onNodeWithText("Cancel").assertDoesNotExist()
+    }
+
+    @Test
+    fun dockAddButtonBounds_protectsButtonPressAndClearsCleanly() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val fakeAccess = object : ElevatedAccess {
+            override val mode: ElevatedAccess.Mode = ElevatedAccess.Mode.SHIZUKU
+            override val isReady: Boolean = false
+            override val canInjectInProcess: Boolean = false
+            override fun execShell(command: String): String = ""
+            override fun startActivityOnDisplay(componentName: String, displayId: Int): Boolean = false
+            override fun resizeTask(taskId: Int, left: Int, top: Int, right: Int, bottom: Int) {}
+        }
+        val injector = InputInjector({ fakeAccess }, context)
+
+        injector.pointerMove(100f, 100f)
+        val (cx, cy) = injector.cursorPosition.value
+        injector.setDockAddButtonBounds(android.graphics.RectF(cx - 20f, cy - 20f, cx + 20f, cy + 20f))
+        assertTrue(injector.isDockAddButtonAt(cx, cy))
+        assertTrue(injector.pressOnButtonNow())
+        assertFalse(injector.isDockAddButtonAt(cx + 100f, cy + 100f))
+
+        injector.dockModalOpen = true
+        assertFalse(injector.isDockAddButtonAt(cx, cy))
+        assertFalse(injector.pressOnButtonNow())
+        injector.dockModalOpen = false
+        assertTrue(injector.isDockAddButtonAt(cx, cy))
+        assertTrue(injector.pressOnButtonNow())
+
+        runBlocking {
+            val events = mutableListOf<Long>()
+            val job = launch(Dispatchers.Unconfined) {
+                injector.dockAddClickTick.collect { events.add(it) }
+            }
+            injector.leftClick()
+            injector.leftClick()
+            assertEquals(2, events.size)
+            job.cancel()
+        }
+
+        injector.setDockAddButtonBounds(null)
+        assertFalse(injector.isDockAddButtonAt(cx, cy))
+        assertFalse(injector.pressOnButtonNow())
+
+        val defaultGate = DockAddClickGate()
+        assertEquals(DockAddClickResult.SHOW_DOUBLE_CLICK_NOTICE, defaultGate.onClick(1_000L))
+        assertEquals(DockAddClickResult.OPEN_PICKER, defaultGate.onClick(2_900L))
     }
 }

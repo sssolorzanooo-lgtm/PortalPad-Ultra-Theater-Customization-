@@ -481,6 +481,7 @@ class InputInjector(
         val x = cursorX
         val y = cursorY
         return PortalPadForegroundService.cursorOverTopWindowBarSurface(x, y) ||
+            isDockAddButtonAt(x, y) ||
             cachedButtonRects.any { r ->
                 x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
             }
@@ -979,6 +980,20 @@ class InputInjector(
      *  These surfaces cover Android windows and wallpaper, so Pixel's backdrop
      *  protection must never consume their injected taps. */
     @Volatile var dockModalOpen: Boolean = false
+    @Volatile private var dockAddButtonBounds: android.graphics.RectF? = null
+    private val _dockAddClickTick = kotlinx.coroutines.flow.MutableSharedFlow<Long>(extraBufferCapacity = 4)
+    val dockAddClickTick: kotlinx.coroutines.flow.SharedFlow<Long> = _dockAddClickTick.asSharedFlow()
+
+    fun setDockAddButtonBounds(bounds: android.graphics.RectF?) {
+        dockAddButtonBounds = bounds
+    }
+
+    internal fun isDockAddButtonAt(x: Float, y: Float): Boolean {
+        if (dockModalOpen || folderWindowsOpen > 0 || cursorOccludedByInputMethod()) return false
+        val r = dockAddButtonBounds ?: return false
+        return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
+    }
+
     private val _dockRightClickTick = kotlinx.coroutines.flow.MutableSharedFlow<Long>(extraBufferCapacity = 1)
     val dockRightClickTick: kotlinx.coroutines.flow.SharedFlow<Long> = _dockRightClickTick.asSharedFlow()
 
@@ -2743,6 +2758,7 @@ class InputInjector(
         // Notify desktop-mode window controls of the click coordinate (used for
         // click-to-grab window move/resize). Cheap no-op when nothing observes.
         val topBarSurfaceClick = isTopBarSurfaceAt(x.toFloat(), y.toFloat())
+        val dockAddButtonClick = isDockAddButtonAt(x.toFloat(), y.toFloat())
         emitClickEvent(x.toFloat(), y.toFloat())
         // PortalPad's bar is a coordinate-driven, non-touchable overlay. Once
         // its observer receives the click, do not inject the same tap through
@@ -2750,6 +2766,14 @@ class InputInjector(
         if (topBarSurfaceClick) {
             markTopBarSurfaceClick()
             Log.d(TAG, "Left click CONSUMED PortalPad top-bar surface ($x,$y)")
+            return@safe
+        }
+        // Dock's "+" Add button handles rapid double-clicks in-process so a
+        // fast second click is never dropped by OS tap-injection latency or
+        // accessibility gesture cancellation.
+        if (dockAddButtonClick) {
+            _dockAddClickTick.tryEmit(SystemClock.uptimeMillis())
+            Log.d(TAG, "Left click CONSUMED PortalPad dock add button ($x,$y)")
             return@safe
         }
         // DeX-style Recents purge for SAMSUNG's own close controls (caption X /
@@ -3052,7 +3076,13 @@ class InputInjector(
             Log.d(TAG, "Double click CONSUMED after PortalPad top-bar surface ($x,$y)")
             return@safe
         }
+        val dockAddButtonClick = isDockAddButtonAt(x.toFloat(), y.toFloat())
         emitClickEvent(x.toFloat(), y.toFloat())
+        if (dockAddButtonClick) {
+            _dockAddClickTick.tryEmit(SystemClock.uptimeMillis())
+            Log.d(TAG, "Double click CONSUMED PortalPad dock add button ($x,$y)")
+            return@safe
+        }
         if (shouldConsumePixelWallpaperInput(x.toFloat(), y.toFloat())) {
             Log.d(TAG, "Double click CONSUMED Pixel wallpaper display=$displayId ($x,$y)")
             return@safe

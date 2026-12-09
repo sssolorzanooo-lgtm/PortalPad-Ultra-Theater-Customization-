@@ -573,6 +573,9 @@ internal class GestureRecognizer(
     // lift from being a tap — drag-start still uses slopPx so double-tap-drag
     // begins just as crisply.
     private val tapSlopPx = 8f * densityScale
+    // When the press starts over a tap-only button (e.g., dock "+" or caption controls),
+    // allow slightly more roll during rapid double-taps before disqualifying the tap.
+    private val buttonTapSlopPx = 18f * densityScale
     // Long-press right-click tolerates more drift than a tap: a finger held
     // still for over a second jitters well past the 5px tap-slop (~12–17px
     // observed), but a genuine cursor-repositioning slide travels much farther.
@@ -973,7 +976,8 @@ internal class GestureRecognizer(
         val totalDx = p.position.x - pressStartX
         val totalDy = p.position.y - pressStartY
         val totalFromPressNow = hypot(totalDx, totalDy)
-        if (!didMoveBeyondSlop && totalFromPressNow > tapSlopPx) {
+        val effectiveTapSlopPx = if (pressOnButton) buttonTapSlopPx else tapSlopPx
+        if (!didMoveBeyondSlop && totalFromPressNow > effectiveTapSlopPx) {
             didMoveBeyondSlop = true
         }
         // A finger that travels past the drag-engage distance BEFORE the hold

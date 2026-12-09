@@ -38,6 +38,7 @@ class TouchpadGesturesAndTimingTest {
         var pinches = 0
         var dragStarts = 0
         var onEdge = false
+        var onButton = false
         var volumeSwipeStarts = 0
         val volumeSteps = mutableListOf<Boolean>()
         val volumeSwipeEnds = mutableListOf<Boolean>()
@@ -73,6 +74,7 @@ class TouchpadGesturesAndTimingTest {
         }
         override fun onDragStart(captionMove: Boolean) { dragStarts++ }
         override fun isOnResizeEdge(): Boolean = onEdge
+        override fun pressOnButtonNow(): Boolean = onButton
     }
 
     private fun pointer(
@@ -468,5 +470,77 @@ class TouchpadGesturesAndTimingTest {
         prefs.setGestureThreeFingerTapEnabled(false)
         assertEquals(GestureAction.HOME, prefs.gestureSwipeUp.first())
         assertFalse(prefs.gestureThreeFingerTapEnabled.first())
+    }
+
+    @Test
+    fun oneFingerDoubleTapOverButton_toleratesSlightThumbRollAndEmitsTwoTaps() {
+        var now = 1000L
+        val sink = RecordingSink().apply { onButton = true }
+        val recognizer = GestureRecognizer(
+            sink = sink,
+            tapEnabled = TapEnabledRef { true },
+            densityScale = 1f,
+            clockMs = { now },
+        )
+
+        // Tap 1
+        recognizer.onPointerEvent(listOf(pointer(1L, Offset(200f, 200f), true, false, now)), 800f)
+        now += 70L
+        recognizer.onPointerEvent(listOf(pointer(1L, Offset(204f, 202f), false, true, now)), 800f)
+        assertEquals(1, sink.taps)
+
+        // Tap 2 quickly with ~13px finger roll (> 8px normal tap slop, <= 18px button tap slop)
+        now += 110L
+        recognizer.onPointerEvent(listOf(pointer(2L, Offset(200f, 200f), true, false, now)), 800f)
+        now += 40L
+        recognizer.onPointerEvent(listOf(pointer(2L, Offset(212f, 205f), true, true, now)), 800f)
+        now += 35L
+        recognizer.onPointerEvent(listOf(pointer(2L, Offset(212f, 205f), false, true, now)), 800f)
+        assertEquals(2, sink.taps)
+        assertEquals(0, sink.dragStarts)
+    }
+
+    @Test
+    fun gestureFeedbackOverlay_seekCardRendersNeutralRewindAndForwardStates() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val view = com.portalpad.app.presentation.GestureFeedbackOverlay.createSeekPreviewViewForTest(
+            context = context,
+            shortSide = 1080,
+        )
+        view.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(388, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(237, android.view.View.MeasureSpec.EXACTLY),
+        )
+        view.layout(0, 0, 388, 237)
+        val bitmap = android.graphics.Bitmap.createBitmap(388, 237, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+
+        com.portalpad.app.presentation.GestureFeedbackOverlay.updateSeekPreviewForTest(
+            view = view,
+            deltaSeconds = 0,
+            direction = null,
+            pulseProgress = 1f,
+        )
+        assertEquals("Seek 0 seconds", view.contentDescription)
+        view.draw(canvas)
+
+        com.portalpad.app.presentation.GestureFeedbackOverlay.updateSeekPreviewForTest(
+            view = view,
+            deltaSeconds = 20,
+            direction = com.portalpad.app.presentation.GestureFeedbackOverlay.VolumeDirection.CLOCKWISE,
+            pulseProgress = 0.45f,
+        )
+        assertEquals("Seek forward 20 seconds", view.contentDescription)
+        view.draw(canvas)
+
+        com.portalpad.app.presentation.GestureFeedbackOverlay.updateSeekPreviewForTest(
+            view = view,
+            deltaSeconds = -40,
+            direction = com.portalpad.app.presentation.GestureFeedbackOverlay.VolumeDirection.COUNTERCLOCKWISE,
+            pulseProgress = 0.65f,
+        )
+        assertEquals("Rewind 40 seconds", view.contentDescription)
+        view.draw(canvas)
+        bitmap.recycle()
     }
 }

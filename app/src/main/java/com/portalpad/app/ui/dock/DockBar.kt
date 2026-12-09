@@ -614,6 +614,7 @@ internal fun DockBar(
             // visible dock controls priority. Do not leave stale bounds behind
             // while the dock is auto-hidden; layout republishes them on reveal.
             app.setDockBandBounds(null)
+            app.injector.setDockAddButtonBounds(null)
             addClickGate.reset()
             com.portalpad.app.service.PortalPadForegroundService.dismissQuickSettingsPanel()
         }
@@ -926,6 +927,7 @@ internal fun DockBar(
         onDispose {
             app.injector.cursorOverDock = false
             app.injector.dockModalOpen = false
+            app.injector.setDockAddButtonBounds(null)
             app.setDockBandBounds(null)
         }
     }
@@ -1497,6 +1499,9 @@ internal fun DockBar(
                                     hoverOnBand = cursorOnControlsBand,
                                     hoverHorizontal = isHorizontalDock,
                                     tooltipHolder = dockTooltip,
+                                    hostView = dockHostView,
+                                    addClickTick = app.injector.dockAddClickTick,
+                                    onAddBoundsChanged = { bounds -> app.injector.setDockAddButtonBounds(bounds) },
                                 )
                                 SearchTile(
                                     iconSizeDp * 0.88f, Icons.Default.Search, "Search apps",
@@ -1704,7 +1709,14 @@ internal fun DockBar(
                             )
                         }
                         item(key = "__add_tile__") {
-                            AddTile(iconSizeDp = iconSizeDp, labelSizeSp = tileLabelSizeSp, onClick = openAddApps)
+                            AddTile(
+                                iconSizeDp = iconSizeDp,
+                                labelSizeSp = tileLabelSizeSp,
+                                onClick = openAddApps,
+                                hostView = dockHostView,
+                                addClickTick = app.injector.dockAddClickTick,
+                                onAddBoundsChanged = { bounds -> app.injector.setDockAddButtonBounds(bounds) },
+                            )
                         }
                         // (Minimized-window tiles removed — see the chip above the
                         //  chevron in the bottom-dock layout. This vertical branch
@@ -2378,14 +2390,33 @@ private fun AddTile(
     hoverOnBand: Boolean = false,
     hoverHorizontal: Boolean = true,
     tooltipHolder: androidx.compose.runtime.MutableState<Pair<String, Float>?>? = null,
+    hostView: android.view.View? = null,
+    addClickTick: kotlinx.coroutines.flow.SharedFlow<Long>? = null,
+    onAddBoundsChanged: ((android.graphics.RectF?) -> Unit)? = null,
 ) {
     // Pill shape: keep the width but shrink the HEIGHT, and round the ends fully
-    // so the short sides become semicircles → a horizontal pill rather than a
-    // square tile.
+    // so the short sides become semicircles -> a horizontal pill rather than a
+    // square tile. Keep the clickable hit target unscaled and at least 48dp tall
+    // so rapid double-taps never miss a shrunk visual pulse.
     val pillW = iconSizeDp.dp
     val pillH = (iconSizeDp * 0.62f).dp
+    val hitH = maxOf(pillH, 48.dp)
     val corner = pillH / 2f
-    val (pulseScale, pulseClick) = rememberClickPulse(onClick)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val hitPadPx = with(density) { 4.dp.toPx() }
+    val (pulseScale, pulseOnly, pulseClick) = rememberClickPulseWithSeparateTrigger(onClick)
+    val currentOnClick by androidx.compose.runtime.rememberUpdatedState(onClick)
+    val currentPulseOnly by androidx.compose.runtime.rememberUpdatedState(pulseOnly)
+    androidx.compose.runtime.LaunchedEffect(addClickTick) {
+        val tickFlow = addClickTick ?: return@LaunchedEffect
+        tickFlow.collect {
+            currentPulseOnly()
+            currentOnClick()
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(onAddBoundsChanged) {
+        onDispose { onAddBoundsChanged?.invoke(null) }
+    }
     val (hover, hoverMod) = rememberDockHoverFraction(
         cursorAxisInWindowPx = hoverCursorPx,
         cursorOnBand = hoverOnBand,
@@ -2400,27 +2431,47 @@ private fun AddTile(
             Modifier
                 .testTag("dock_add_apps_button")
                 .width(pillW)
-                .height(pillH)
+                .height(hitH)
                 .then(hoverMod)
-                .graphicsLayer { scaleX = pulseScale * hoverScale; scaleY = pulseScale * hoverScale }
-                .clip(RoundedCornerShape(corner))
-                .border(
-                    width = 1.5.dp,
-                    color = Color.White.copy(alpha = borderAlpha),
-                    shape = RoundedCornerShape(corner),
-                )
+                .onGloballyPositioned { coords ->
+                    val publish = onAddBoundsChanged ?: return@onGloballyPositioned
+                    val hv = hostView
+                    if (hv != null) {
+                        val pos = coords.positionInWindow()
+                        val loc = IntArray(2).also { hv.getLocationOnScreen(it) }
+                        val left = loc[0] + pos.x - hitPadPx
+                        val top = loc[1] + pos.y - hitPadPx
+                        val right = loc[0] + pos.x + coords.size.width + hitPadPx
+                        val bottom = loc[1] + pos.y + coords.size.height + hitPadPx
+                        publish(android.graphics.RectF(left, top, right, bottom))
+                    }
+                }
                 .clickable(
                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                     indication = null,
                 ) { pulseClick() },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                Icons.Default.Add,
-                contentDescription = "Add apps or folders",
-                tint = Color.White.copy(alpha = glyphAlpha),
-                modifier = Modifier.size((iconSizeDp * 0.42f).dp),
-            )
+            Box(
+                Modifier
+                    .width(pillW)
+                    .height(pillH)
+                    .graphicsLayer { scaleX = pulseScale * hoverScale; scaleY = pulseScale * hoverScale }
+                    .clip(RoundedCornerShape(corner))
+                    .border(
+                        width = 1.5.dp,
+                        color = Color.White.copy(alpha = borderAlpha),
+                        shape = RoundedCornerShape(corner),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.Add,
+                    contentDescription = "Add apps or folders",
+                    tint = Color.White.copy(alpha = glyphAlpha),
+                    modifier = Modifier.size((iconSizeDp * 0.42f).dp),
+                )
+            }
             val showAddTip = rememberTooltipSlot(tooltipHolder, "add", hover)
             DockTooltip("Add apps or folders", visible = showAddTip, labelSizeSp = 11f)
         }
@@ -2509,10 +2560,12 @@ private fun rememberTooltipSlot(
  * ~180ms animation on every click. GPU-only (graphicsLayer scale).
  */
 @Composable
-private fun rememberClickPulse(onClick: () -> Unit): Pair<Float, () -> Unit> {
+private fun rememberClickPulseWithSeparateTrigger(
+    onClick: () -> Unit,
+): Triple<Float, () -> Unit, () -> Unit> {
     val scale = remember { androidx.compose.animation.core.Animatable(1f) }
     val scope = rememberCoroutineScope()
-    val trigger: () -> Unit = {
+    val pulseOnly: () -> Unit = {
         scope.launch {
             scale.snapTo(0.84f)
             scale.animateTo(
@@ -2523,9 +2576,18 @@ private fun rememberClickPulse(onClick: () -> Unit): Pair<Float, () -> Unit> {
                 ),
             )
         }
+    }
+    val trigger: () -> Unit = {
+        pulseOnly()
         onClick()
     }
-    return scale.value to trigger
+    return Triple(scale.value, pulseOnly, trigger)
+}
+
+@Composable
+private fun rememberClickPulse(onClick: () -> Unit): Pair<Float, () -> Unit> {
+    val (scale, _, trigger) = rememberClickPulseWithSeparateTrigger(onClick)
+    return scale to trigger
 }
 
 /**
@@ -2871,7 +2933,7 @@ internal class DockAddClickGate(
     }
 
     companion object {
-        const val DEFAULT_DOUBLE_CLICK_WINDOW_MS = 1_600L
+        const val DEFAULT_DOUBLE_CLICK_WINDOW_MS = 2_200L
     }
 }
 
