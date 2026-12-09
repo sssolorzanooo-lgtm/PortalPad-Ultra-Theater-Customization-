@@ -19,7 +19,11 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.launch
@@ -127,9 +132,18 @@ fun AttachedDropdownBox(
                 onDismissRequest = onDismiss,
                 properties = PopupProperties(focusable = true),
             ) {
+                ClearPopupWindowAnimations()
+                var revealed by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) { revealed = true }
+                val revealAlpha by animateFloatAsState(
+                    targetValue = if (revealed) 1f else 0f,
+                    animationSpec = tween(durationMillis = 160),
+                    label = "attachedDropdownReveal",
+                )
                 val minW = with(density) { anchorWidthPx.toDp() }
                 Box(
                     Modifier
+                        .graphicsLayer { alpha = revealAlpha }
                         // SH's width rule, both halves: at least the trigger's
                         // width, and otherwise only as wide as the WIDEST row's
                         // natural size (IntrinsicSize.Max) - never inflated
@@ -167,6 +181,26 @@ fun AttachedDropdownBox(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Clears any OS default windowAnimations on a Compose [Popup] host window so
+ * dropdowns appear cleanly in place with a Compose opacity fade rather than
+ * Android's built-in slide/scale popup animations.
+ */
+@Composable
+fun ClearPopupWindowAnimations() {
+    val popupView = LocalView.current
+    SideEffect {
+        val root = popupView.rootView
+        val lp = root.layoutParams as? android.view.WindowManager.LayoutParams ?: return@SideEffect
+        if (lp.windowAnimations != 0) {
+            lp.windowAnimations = 0
+            val wm = popupView.context.getSystemService(android.content.Context.WINDOW_SERVICE)
+                as? android.view.WindowManager
+            runCatching { wm?.updateViewLayout(root, lp) }
         }
     }
 }

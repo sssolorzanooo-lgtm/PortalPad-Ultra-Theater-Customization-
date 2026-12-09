@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -60,8 +61,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,6 +79,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -270,18 +274,12 @@ fun SimulatedDesktopCanvas(
                         notifications = notifications,
                         dockConfig = dockCfg,
                         onDismiss = { onToggleNotifications?.invoke() },
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 28.dp, bottom = 128.dp),
                     )
                 }
                 if (showQuickSettings) {
                     SimulatedQuickSettingsFlyout(
                         dockConfig = dockCfg,
                         onDismiss = { onToggleQuickSettings?.invoke() },
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 28.dp, bottom = 128.dp),
                     )
                 }
 
@@ -765,8 +763,10 @@ private fun SimulatedFolderPopupLayer(
     onShortcutClick: ((DockItem.Shortcut) -> Unit)?,
     onSubFolderClick: ((DockItem.Folder) -> Unit)?,
 ) {
+    var revealed by remember(folder?.id, isEmptyLibraryHint) { mutableStateOf(false) }
+    LaunchedEffect(folder?.id, isEmptyLibraryHint) { revealed = true }
     val revealAlpha by animateFloatAsState(
-        targetValue = 1f,
+        targetValue = if (revealed) 1f else 0f,
         animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
         label = "previewFolderReveal",
     )
@@ -812,8 +812,19 @@ private fun SimulatedFolderPopupLayer(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .testTag("preview_folder_popup_layer")
             .background(Color.Black.copy(alpha = 0.66f * revealAlpha))
-            .then(if (onDismiss != null) Modifier.clickable(onClick = onDismiss) else Modifier),
+            .then(
+                if (onDismiss != null) {
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss,
+                    )
+                } else {
+                    Modifier
+                },
+            ),
         contentAlignment = align,
     ) {
         Surface(
@@ -824,7 +835,11 @@ private fun SimulatedFolderPopupLayer(
                 .graphicsLayer { alpha = revealAlpha }
                 .clip(RoundedCornerShape(fwStyle.cornerRadiusDp.dp))
                 .background(fwBrush)
-                .clickable(enabled = false) {},
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                ),
         ) {
             Column(
                 modifier = Modifier
@@ -1068,44 +1083,71 @@ private fun SimulatedNotificationDrawer(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var revealed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { revealed = true }
+    val revealAlpha by animateFloatAsState(
+        targetValue = if (revealed) 1f else 0f,
+        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+        label = "previewNotificationDrawerReveal",
+    )
     val brush = remember(dockConfig.style) { toComposeBrush(dockConfig.style, opaque = true) }
     val shape = RoundedCornerShape(18.dp)
-    Column(
-        modifier = modifier
-            .width(360.dp)
-            .heightIn(max = 320.dp)
-            .clip(shape)
-            .background(brush)
-            .border(1.dp, Color.White.copy(alpha = 0.16f), shape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("preview_notification_drawer")
+            .background(Color.Black.copy(alpha = 0.50f * revealAlpha))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss,
+            ),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text("Notifications", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-            Icon(
-                Icons.Default.Close,
-                contentDescription = "Close notifications",
-                tint = Color.White.copy(alpha = 0.78f),
-                modifier = Modifier.size(18.dp).clickable(onClick = onDismiss),
-            )
-        }
-        if (notifications.isEmpty()) {
-            Text("No active notifications", color = Color.White.copy(alpha = 0.68f), fontSize = 13.sp)
-        } else {
-            notifications.take(4).forEach { n ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color.White.copy(alpha = 0.08f))
-                        .padding(10.dp),
-                ) {
-                    Text(n.appLabel, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
-                    if (n.title.isNotBlank()) {
-                        Text(n.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                    }
-                    if (n.text.isNotBlank()) {
-                        Text(n.text, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1)
+        Column(
+            modifier = modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 28.dp, bottom = 128.dp)
+                .graphicsLayer { alpha = revealAlpha }
+                .width(360.dp)
+                .heightIn(max = 320.dp)
+                .clip(shape)
+                .background(brush)
+                .border(1.dp, Color.White.copy(alpha = 0.16f), shape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text("Notifications", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "Close notifications",
+                    tint = Color.White.copy(alpha = 0.78f),
+                    modifier = Modifier.size(18.dp).clickable(onClick = onDismiss),
+                )
+            }
+            if (notifications.isEmpty()) {
+                Text("No active notifications", color = Color.White.copy(alpha = 0.68f), fontSize = 13.sp)
+            } else {
+                notifications.take(4).forEach { n ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .padding(10.dp),
+                    ) {
+                        Text(n.appLabel, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
+                        if (n.title.isNotBlank()) {
+                            Text(n.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        }
+                        if (n.text.isNotBlank()) {
+                            Text(n.text, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1)
+                        }
                     }
                 }
             }
@@ -1119,6 +1161,13 @@ private fun SimulatedQuickSettingsFlyout(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var revealed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { revealed = true }
+    val revealAlpha by animateFloatAsState(
+        targetValue = if (revealed) 1f else 0f,
+        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+        label = "previewQuickSettingsReveal",
+    )
     val ctx = LocalContext.current
     val cm = remember {
         runCatching { ctx.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager }.getOrNull()
@@ -1127,37 +1176,57 @@ private fun SimulatedQuickSettingsFlyout(
     val wifiOn = caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true
     val brush = remember(dockConfig.style) { toComposeBrush(dockConfig.style, opaque = true) }
     val shape = RoundedCornerShape(18.dp)
-    Column(
-        modifier = modifier
-            .width(300.dp)
-            .clip(shape)
-            .background(brush)
-            .border(1.dp, Color.White.copy(alpha = 0.16f), shape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("preview_quick_settings_flyout")
+            .background(Color.Black.copy(alpha = 0.50f * revealAlpha))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss,
+            ),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text("Quick Settings", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-            Icon(
-                Icons.Default.Close,
-                contentDescription = "Close quick settings",
-                tint = Color.White.copy(alpha = 0.78f),
-                modifier = Modifier.size(18.dp).clickable(onClick = onDismiss),
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            QsStatusChip(
-                icon = Icons.Default.Wifi,
-                label = if (wifiOn) "Wi-Fi On" else "Wi-Fi",
-                active = wifiOn,
-                modifier = Modifier.weight(1f),
-            )
-            QsStatusChip(
-                icon = Icons.Default.Bluetooth,
-                label = "Bluetooth",
-                active = false,
-                modifier = Modifier.weight(1f),
-            )
+        Column(
+            modifier = modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 28.dp, bottom = 128.dp)
+                .graphicsLayer { alpha = revealAlpha }
+                .width(300.dp)
+                .clip(shape)
+                .background(brush)
+                .border(1.dp, Color.White.copy(alpha = 0.16f), shape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text("Quick Settings", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "Close quick settings",
+                    tint = Color.White.copy(alpha = 0.78f),
+                    modifier = Modifier.size(18.dp).clickable(onClick = onDismiss),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                QsStatusChip(
+                    icon = Icons.Default.Wifi,
+                    label = if (wifiOn) "Wi-Fi On" else "Wi-Fi",
+                    active = wifiOn,
+                    modifier = Modifier.weight(1f),
+                )
+                QsStatusChip(
+                    icon = Icons.Default.Bluetooth,
+                    label = "Bluetooth",
+                    active = false,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }

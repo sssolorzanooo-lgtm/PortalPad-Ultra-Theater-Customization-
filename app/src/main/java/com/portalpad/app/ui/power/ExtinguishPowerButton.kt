@@ -33,6 +33,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -361,8 +362,14 @@ fun ExtinguishPowerButton(
             onDismissRequest = { showPowerMenu = false },
             properties = androidx.compose.ui.window.PopupProperties(focusable = true),
         ) {
+            com.portalpad.app.ui.common.ClearPopupWindowAnimations()
+            val revealAlpha = com.portalpad.app.ui.dock.rememberPopupRevealAlpha(
+                ready = true,
+                label = "powerMenuReveal",
+            )
             Column(
                 Modifier
+                    .graphicsLayer { alpha = revealAlpha }
                     .widthIn(max = 340.dp)
                     .clip(RoundedCornerShape(18.dp))
                     .background(PhoneSurface)

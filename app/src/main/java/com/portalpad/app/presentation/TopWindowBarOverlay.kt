@@ -881,27 +881,53 @@ class TopWindowBarOverlay(
             setOnClickListener(debouncedClick(label, onTap))
         }
 
-    /** Attach a built confirm card centered on the display and record it, so the
-     *  cursor hit-test flow and [dismissConfirm] find it. Shared by both cards;
-     *  each builds its own rows, since their layouts genuinely differ. */
+    /** Attach a built confirm card centered inside a dimmed full-screen backdrop
+     *  that fades in over 160ms and dismisses immediately on outside tap. */
     private fun attachConfirmCard(card: LinearLayout, buttons: List<TextView>) {
         confirmButtons = buttons
+        val backdrop = android.widget.FrameLayout(displayContext).apply {
+            setBackgroundColor("#8C000000".toColorInt())
+            alpha = 0f
+            isClickable = true
+            setOnClickListener { dismissConfirm() }
+            addView(
+                card.apply {
+                    isClickable = true
+                    setOnClickListener { /* swallow */ }
+                },
+                android.widget.FrameLayout.LayoutParams(
+                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER,
+                ),
+            )
+        }
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
             overlayHost.windowType,
             // Not focusable; clicks come via the injected-cursor click flow.
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT,
-        ).apply { gravity = Gravity.CENTER }
-        runCatching { windowManager.addView(card, params) }
-            .onSuccess { confirmView = card; confirmParams = params }
-        com.portalpad.app.service.PortalPadForegroundService.raiseCursor()
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            windowAnimations = 0
+        }
+        runCatching { windowManager.addView(backdrop, params) }
+            .onSuccess {
+                confirmView = backdrop
+                confirmParams = params
+                backdrop.animate().alpha(1f).setDuration(160L).start()
+            }
+        com.portalpad.app.service.PortalPadForegroundService.raiseCursorFast()
     }
 
     private fun dismissConfirm() {
         container?.post {
-            confirmView?.let { runCatching { windowManager.removeView(it) } }
+            confirmView?.let { v ->
+                v.animate().cancel()
+                runCatching { windowManager.removeView(v) }
+            }
             confirmView = null; confirmParams = null
             confirmButtons = emptyList()
         }
@@ -1751,6 +1777,7 @@ class TopWindowBarOverlay(
             gravity = Gravity.TOP or Gravity.START
             this.x = x.coerceAtLeast(0)
             this.y = y
+            windowAnimations = 0
         }
         runCatching { windowManager.addView(tip, params) }
             .onSuccess { tooltipView = tip; tooltipParams = params }
@@ -2312,7 +2339,10 @@ class TopWindowBarOverlay(
         hoveredButton = null
         captionButton = null
         hideTooltip()
-        confirmView?.let { runCatching { windowManager.removeView(it) } }
+        confirmView?.let { v ->
+            v.animate().cancel()
+            runCatching { windowManager.removeView(v) }
+        }
         confirmView = null; confirmParams = null; confirmButtons = emptyList()
         scope = null
         mode = Mode.IDLE

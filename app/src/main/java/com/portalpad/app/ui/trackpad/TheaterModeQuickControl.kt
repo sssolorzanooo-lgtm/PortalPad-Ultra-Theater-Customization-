@@ -43,6 +43,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -118,6 +119,11 @@ fun TheaterModeQuickMenuPopup(
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true),
     ) {
+        com.portalpad.app.ui.common.ClearPopupWindowAnimations()
+        val revealAlpha = com.portalpad.app.ui.dock.rememberPopupRevealAlpha(
+            ready = true,
+            label = "theaterQuickMenuReveal",
+        )
         TheaterModeQuickMenuCard(
             isTheaterActive = config.isFramingDisplay(),
             selectedRoom = config.room,
@@ -125,6 +131,7 @@ fun TheaterModeQuickMenuPopup(
             onSelectOff = onSelectOff,
             onSelectRoom = onSelectRoom,
             onChangeZoom = onChangeZoom,
+            modifier = Modifier.graphicsLayer { alpha = revealAlpha },
         )
     }
 }

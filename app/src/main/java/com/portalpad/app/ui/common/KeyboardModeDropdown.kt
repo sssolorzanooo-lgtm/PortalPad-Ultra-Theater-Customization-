@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
@@ -375,8 +376,14 @@ fun KeyboardModeDropdown(
                     onDismissRequest = { expanded = false },
                     properties = androidx.compose.ui.window.PopupProperties(focusable = true),
                 ) {
+                    ClearPopupWindowAnimations()
+                    val revealAlpha = com.portalpad.app.ui.dock.rememberPopupRevealAlpha(
+                        ready = true,
+                        label = "keyboardModeDropdownReveal",
+                    )
                     Box(
                         Modifier
+                            .graphicsLayer { alpha = revealAlpha }
                             .width(if (triggerWidth > 0.dp) triggerWidth else 280.dp)
                             .then(
                                 if (menuMaxHeight != null) Modifier.heightIn(max = menuMaxHeight)

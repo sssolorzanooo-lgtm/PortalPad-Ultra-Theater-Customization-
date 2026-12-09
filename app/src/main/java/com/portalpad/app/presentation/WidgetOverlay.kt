@@ -1459,18 +1459,32 @@ class WidgetOverlay(
             }
         }
 
+        val revealAlpha = com.portalpad.app.ui.dock.rememberPopupRevealAlpha(
+            ready = true,
+            label = "widgetPickerReveal",
+        )
         // Backdrop / Close = cancel (false); picking a provider = add (true).
         Box(
-            Modifier.fillMaxSize().clickable { onClose(false) },
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.55f * revealAlpha))
+                .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
+                ) { onClose(false) },
             contentAlignment = Alignment.Center,
         ) {
             Column(
                 Modifier
+                    .graphicsLayer { alpha = revealAlpha }
                     .width(640.dp)
                     .heightIn(max = 560.dp)
                     .clip(RoundedCornerShape(22.dp))
                     .background(sheetBg)
-                    .clickable { /* swallow */ }
+                    .clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null,
+                    ) { /* swallow */ }
                     .padding(18.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

@@ -5367,12 +5367,12 @@ private fun DeviceTakeoverNote() {
                                 contentDescription = null,
                             )
                         }
-                        DropdownMenu(
+                        com.portalpad.app.ui.dock.SmoothFadeDropdownPopup(
                             expanded = pixelPreferenceExpanded,
                             onDismissRequest = { pixelPreferenceExpanded = false },
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .width(pixelConnectionMenuWidth)
-                                .clip(RoundedCornerShape(12.dp))
                                 .background(PhoneSurfaceElevated)
                                 .border(
                                     1.dp,

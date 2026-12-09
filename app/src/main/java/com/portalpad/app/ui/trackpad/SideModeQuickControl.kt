@@ -43,6 +43,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -190,6 +191,11 @@ fun SideModeQuickButton(
                 onDismissRequest = onDismissMenu,
                 properties = PopupProperties(focusable = true),
             ) {
+                com.portalpad.app.ui.common.ClearPopupWindowAnimations()
+                val revealAlpha = com.portalpad.app.ui.dock.rememberPopupRevealAlpha(
+                    ready = true,
+                    label = "sideQuickMenuReveal",
+                )
                 SideModeQuickMenuCard(
                     isSideActive = isSideActive,
                     activeCorner = activeCorner,
@@ -197,6 +203,7 @@ fun SideModeQuickButton(
                     onSelectOff = onSelectOff,
                     onSelectCorner = onSelectCorner,
                     onChangeSize = onChangeSize,
+                    modifier = Modifier.graphicsLayer { alpha = revealAlpha },
                 )
             }
         }
@@ -211,9 +218,10 @@ private fun SideModeQuickMenuCard(
     onSelectOff: () -> Unit,
     onSelectCorner: (SideCorner) -> Unit,
     onChangeSize: (SideCorner, Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .widthIn(min = 280.dp, max = 336.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(PhoneSurfaceElevated)

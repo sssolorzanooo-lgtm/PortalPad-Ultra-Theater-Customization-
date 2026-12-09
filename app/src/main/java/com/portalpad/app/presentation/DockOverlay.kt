@@ -13,10 +13,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -32,6 +37,9 @@ import com.portalpad.app.PortalPadApp
 import com.portalpad.app.data.DockPosition
 import com.portalpad.app.data.DockConfig
 import com.portalpad.app.ui.dock.DockBar
+import com.portalpad.app.ui.dock.DockModalOverlayLayer
+import com.portalpad.app.ui.dock.DockModalState
+import com.portalpad.app.ui.dock.DockModeBannerLayer
 import com.portalpad.app.ui.theme.AbBackground
 import com.portalpad.app.ui.theme.PortalPadTheme
 import kotlinx.coroutines.flow.first
@@ -101,12 +109,10 @@ class DockOverlay(
     private var barSpanW: Int = WindowManager.LayoutParams.WRAP_CONTENT
     private var barSpanH: Int = WindowManager.LayoutParams.WRAP_CONTENT
     private var barGravity: Int = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-    // True while the window is expanded to full-screen for a modal (menu / folder
-    // / rename / reorder). While expanded, config-driven resizes are deferred so
-    // they don't shrink the window mid-modal (which broke the cursor→tile mapping
-    // and offset dock magnification after a reorder drop).
-    @Volatile private var modalExpanded: Boolean = false
-    private var pendingResizeConfig: DockConfig? = null
+    private val modalState = DockModalState()
+    private var modalView: View? = null
+    private var bannerView: View? = null
+    private var bannerParams: WindowManager.LayoutParams? = null
 
     var isShowing: Boolean = false
         private set
@@ -324,6 +330,35 @@ class DockOverlay(
                     updateDockZoneHighlight()
                 }
             }
+            obs.launch {
+                snapshotFlow {
+                    val fs = modalState.hasFullscreenModal()
+                    val b = !fs && (
+                        PortalPadApp.instance.injector.dockReorderMode.value ||
+                            PortalPadApp.instance.injector.dockRemoveMode.value
+                        )
+                    fs to b
+                }.distinctUntilChanged().collect { (fs, b) ->
+                    if (fs) {
+                        dismissBannerWindow()
+                        showModalWindow()
+                    } else {
+                        dismissModalWindow()
+                        if (b) showBannerWindow() else dismissBannerWindow()
+                    }
+                }
+            }
+            obs.launch {
+                snapshotFlow { modalState.dockBandPx }.distinctUntilChanged().collect { bandPx ->
+                    val bv = bannerView ?: return@collect
+                    val bp = bannerParams ?: return@collect
+                    val newY = (bandPx + 24f * DOCK_BASELINE_DENSITY).toInt()
+                    if (bp.y != newY) {
+                        bp.y = newY
+                        runCatching { windowManager.updateViewLayout(bv, bp) }
+                    }
+                }
+            }
         }
     }
 
@@ -391,13 +426,6 @@ class DockOverlay(
     private fun applyWindowSizeAndPosition(cfg: DockConfig) {
         val composeView = view ?: return
         val p = liveParams ?: return
-        // While a modal (incl. reorder) has the window expanded full-screen, don't
-        // shrink it — that would desync the cursor→tile mapping (magnify offset).
-        // Remember the latest config and apply it when the modal closes.
-        if (modalExpanded) {
-            pendingResizeConfig = cfg
-            return
-        }
         runCatching {
             val pos = if (cfg.position != DockPosition.BOTTOM) DockPosition.BOTTOM else cfg.position
             val pct = cfg.dockWidthPct.coerceIn(40, 100) / 100f
@@ -422,6 +450,8 @@ class DockOverlay(
     fun dismiss() {
         if (!isShowing) return
         sizeObserverScope?.cancel(); sizeObserverScope = null
+        dismissModalWindow()
+        dismissBannerWindow()
         dockZoneHighlightView?.let { v -> runCatching { windowManager.removeView(v) } }
         dockZoneHighlightView = null; dockZoneHighlightParams = null
         runCatching { searchOverlay?.dismiss() }; searchOverlay = null
@@ -628,7 +658,8 @@ class DockOverlay(
             },
             onOpenSearch = { launchPhoneSearch(startVoice = false) },
             onOpenVoiceSearch = { launchPhoneSearch(startVoice = true) },
-            onModalOpen = { open -> setModalExpanded(open) },
+            modalState = modalState,
+            externalModalHost = true,
             runningTasksFlow = runningTasksFlow,
             onRestoreTask = { task ->
                 restoreScope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -834,40 +865,132 @@ class DockOverlay(
         runCatching { searchOverlay?.dismiss() }; searchOverlay = null
     }
 
-    /**
-     * Expand the dock window to full-screen (so the long-press menu / folder
-     * popup, which use fillMaxSize, have room to render as a real modal), or
-     * restore it to the bar size. While expanded we also drop NOT_TOUCH_MODAL
-     * so the full-screen modal captures taps anywhere (its scrim dismisses on
-     * outside tap); restored, NOT_TOUCH_MODAL returns so apps above the bar stay
-     * clickable. Kept NOT_FOCUSABLE throughout (taps arrive via injected cursor
-     * clicks; avoids reintroducing IME-on-display issues).
-     */
-    fun setModalExpanded(expanded: Boolean) {
-        val v = view ?: return
-        val p = liveParams ?: return
-        modalExpanded = expanded
-        if (expanded) {
-            p.width = WindowManager.LayoutParams.MATCH_PARENT
-            p.height = WindowManager.LayoutParams.MATCH_PARENT
-            p.gravity = Gravity.TOP or Gravity.START
-            p.flags = p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL.inv()
-        } else {
-            p.width = barSpanW
-            p.height = barSpanH
-            p.gravity = barGravity
-            p.flags = p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-        }
-        runCatching { windowManager.updateViewLayout(v, p) }
-        // The cursor must stay above the now-fullscreen modal without destroying/rebuilding it.
-        if (expanded) com.portalpad.app.service.PortalPadForegroundService.raiseCursorFast()
-        // Apply any config-driven resize that was deferred while expanded.
-        if (!expanded) {
-            pendingResizeConfig?.let { cfg ->
-                pendingResizeConfig = null
-                applyWindowSizeAndPosition(cfg)
+    private fun showModalWindow() {
+        if (modalView != null || !isShowing) return
+        val composeView = ComposeView(displayContext).apply {
+            setViewTreeLifecycleOwner(this@DockOverlay)
+            setViewTreeSavedStateRegistryOwner(this@DockOverlay)
+            setViewTreeViewModelStoreOwner(this@DockOverlay)
+            setContent {
+                CompositionLocalProvider(
+                    LocalDensity provides Density(DOCK_BASELINE_DENSITY, 1f),
+                ) {
+                    PortalPadTheme(phoneTheme = false) {
+                        DockModalOverlayLayer(modalState = modalState, windowReady = true)
+                    }
+                }
             }
         }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            overlayHost.windowType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = 0
+            y = 0
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
+            windowAnimations = 0
+        }
+        composeView.addOnAttachStateChangeListener(
+            object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {
+                    v.removeOnAttachStateChangeListener(this)
+                    com.portalpad.app.service.PortalPadForegroundService.raiseCursorFast()
+                }
+                override fun onViewDetachedFromWindow(v: View) {}
+            },
+        )
+        runCatching {
+            windowManager.addView(composeView, params)
+            modalView = composeView
+            if (composeView.isAttachedToWindow) {
+                com.portalpad.app.service.PortalPadForegroundService.raiseCursorFast()
+            }
+        }.onFailure { Log.w(TAG, "showModalWindow failed", it) }
+    }
+
+    private fun dismissModalWindow() {
+        modalView?.let { v -> runCatching { windowManager.removeView(v) } }
+        modalView = null
+    }
+
+    private fun showBannerWindow() {
+        if (bannerView != null || !isShowing) return
+        val composeView = ComposeView(displayContext).apply {
+            setViewTreeLifecycleOwner(this@DockOverlay)
+            setViewTreeSavedStateRegistryOwner(this@DockOverlay)
+            setViewTreeViewModelStoreOwner(this@DockOverlay)
+            setContent {
+                CompositionLocalProvider(
+                    LocalDensity provides Density(DOCK_BASELINE_DENSITY, 1f),
+                ) {
+                    PortalPadTheme(phoneTheme = false) {
+                        val inj = PortalPadApp.instance.injector
+                        val reorderMode by inj.dockReorderMode
+                        val pickedUpId by inj.dockReorderPickedUpId
+                        val removeMode by inj.dockRemoveMode
+                        Box {
+                            DockModeBannerLayer(
+                                reorderMode = reorderMode,
+                                pickedUpId = pickedUpId,
+                                removeMode = removeMode,
+                                position = modalState.dockConfig.position,
+                                dockBandPx = modalState.dockBandPx,
+                                windowReady = true,
+                                inline = false,
+                                onExitReorder = {
+                                    inj.dockReorderMode.value = false
+                                    inj.dockReorderPickedUpId.value = null
+                                },
+                                onExitRemove = {
+                                    inj.dockRemoveMode.value = false
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            overlayHost.windowType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            x = 0
+            y = (modalState.dockBandPx + 24f * DOCK_BASELINE_DENSITY).toInt()
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
+            windowAnimations = 0
+        }
+        composeView.addOnAttachStateChangeListener(
+            object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {
+                    v.removeOnAttachStateChangeListener(this)
+                    com.portalpad.app.service.PortalPadForegroundService.raiseCursorFast()
+                }
+                override fun onViewDetachedFromWindow(v: View) {}
+            },
+        )
+        runCatching {
+            windowManager.addView(composeView, params)
+            bannerView = composeView
+            bannerParams = params
+            if (composeView.isAttachedToWindow) {
+                com.portalpad.app.service.PortalPadForegroundService.raiseCursorFast()
+            }
+        }.onFailure { Log.w(TAG, "showBannerWindow failed", it) }
+    }
+
+    private fun dismissBannerWindow() {
+        bannerView?.let { v -> runCatching { windowManager.removeView(v) } }
+        bannerView = null
+        bannerParams = null
     }
 
     /**
