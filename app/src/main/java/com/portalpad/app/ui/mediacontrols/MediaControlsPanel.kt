@@ -131,7 +131,7 @@ fun MediaControlsPanel(
     // Remote input mode: 0 = D-pad, 1 = Scroll, 2 = Gesture, 3 = Reader.
     // The Input pill selects and persists it. Gesture's one-finger preset is
     // stored separately so returning to Gesture restores the user's rail choice.
-    var inputMode by remember { mutableStateOf(0) }
+    var inputMode by remember { mutableStateOf(2) }
     var gesturePreset by remember { mutableStateOf(RemoteGesturePreset.DPAD) }
     val gestureRailOnLeft by app.prefs.remoteGestureRailLeft
         .collectAsState(initial = false)

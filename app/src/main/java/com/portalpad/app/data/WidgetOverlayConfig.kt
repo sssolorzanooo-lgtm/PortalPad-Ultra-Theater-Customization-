@@ -135,6 +135,7 @@ data class WidgetOverlayConfig(
     val background: BarStyle = BarStyle(
         colorA = 0x59141A26,
         colorB = 0x730B0E16,
+        gradientType = BarGradientType.RADIAL,
         cornerRadiusDp = 0,
     ),
 )

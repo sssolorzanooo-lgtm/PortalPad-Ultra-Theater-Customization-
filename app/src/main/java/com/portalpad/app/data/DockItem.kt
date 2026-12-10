@@ -124,25 +124,24 @@ data class DockConfig(
      *  this maps to a consistent on-screen size regardless of Display DPI.
      *  Default ~app-icon size so the dock reads as a slim macOS-style bar
      *  (matching the desktop taskbar) rather than a bulky strip. */
-    val iconSizeDp: Int = 60,
+    val iconSizeDp: Int = 48,
     /** Whether to render app/folder titles beneath dock tiles. Turning this
      *  off removes the title band and compacts the dock height + status chrome
      *  while preserving [labelSizeSp] for clock/battery sizing. */
-    val showLabels: Boolean = true,
+    val showLabels: Boolean = false,
     /** Label text size under each icon, in sp. 0 hides labels. */
-    val labelSizeSp: Int = 13,
+    val labelSizeSp: Int = 14,
     /** Overall dock scale percent (50–160) applied on top of icon/label sizes,
      *  so the user can make the whole dock bigger/smaller in one control. */
     val scalePct: Int = 100,
     /** Soft cap on dock width. Items beyond this count are reachable via scroll. */
     val maxVisibleItems: Int = 8,
-    /** Max dock span as a percent of the display's long edge (40–100). Default
-     *  is wide — a near-full-width desktop-style bar with a small gap at each
-     *  edge — and applies to BOTH desktop and non-desktop modes. The dock still
-     *  shrinks to fit when it has fewer items than the span allows. */
-    val dockWidthPct: Int = 75,
+    /** Max dock span as a percent of the display's long edge (40–100). Applies
+     *  to BOTH desktop and non-desktop modes. The dock still shrinks to fit
+     *  when it has fewer items than the span allows. */
+    val dockWidthPct: Int = 68,
     /** Hide the dock after this many seconds of no interaction. 0 = never hide. */
-    val autoHideAfterSec: Int = 7,
+    val autoHideAfterSec: Int = 3,
     /** The currently-selected top-level sort mode, persisted so the Settings UI
      *  can highlight which sort is active. NONE = no explicit sort chosen
      *  (manual order). Defaulted for backward-compatibility with saved configs. */
@@ -155,10 +154,10 @@ data class DockConfig(
     val clockDateFormat: ClockDateFormat = ClockDateFormat.AUTO,
     /** Reveal detection-zone thickness in px (how close to the dock's edge the
      *  cursor must be to reveal an auto-hidden dock). Mirrors the top bar. */
-    val revealZoneHeightPx: Int = 3,
+    val revealZoneHeightPx: Int = 1,
     /** Reveal detection-zone span as a percent of the dock's edge (the centered
      *  band within which the cursor reveals the dock). 10–100. */
-    val revealZoneWidthPct: Int = 50,
+    val revealZoneWidthPct: Int = 38,
     /** Color (ARGB Long) of the detection-zone highlight shown while tuning the
      *  zone on the dock customization page. Default = translucent accent yellow. */
     val zoneHighlightColor: Long = 0x66FFC83A,
@@ -166,8 +165,8 @@ data class DockConfig(
      *  and restore it when scrolling back up. Default ON. */
     val hideOnScroll: Boolean = true,
     /** Show the Recent Apps switcher button to the right of Home on the dock.
-     *  Default ON. */
-    val showRecentAppsButton: Boolean = true,
+     *  Default OFF. */
+    val showRecentAppsButton: Boolean = false,
     /** Dwell threshold in milliseconds (0–3000 in 250ms steps) that the cursor
      *  must stay inside the dock's reveal zone before an auto-hidden or
      *  scroll-hidden dock pops up. */
@@ -365,26 +364,21 @@ data class TopBarConfig(
      *  or absurdly large. */
     val sizePct: Int = 60,
     /** Auto-hide the bar after this many seconds of no interaction. 0 = always
-     *  visible (truly pinned, never hides). Matches DockConfig.autoHideAfterSec
-     *  (0–30s range, default 7). */
-    val autoHideAfterSec: Int = 7,
+     *  visible (truly pinned, never hides). Default 2s. */
+    val autoHideAfterSec: Int = 2,
     /** Reveal detection-zone height in px (how close to the top edge the cursor
      *  must be to reveal the bar). */
-    val revealZoneHeightPx: Int = 3,
+    val revealZoneHeightPx: Int = 1,
     /** Reveal detection-zone width as a percent of display width (the horizontal
      *  band, centered on the bar's position, within which the cursor reveals
      *  the bar). 10–100. */
-    val revealZoneWidthPct: Int = 50,
+    val revealZoneWidthPct: Int = 35,
     /** Color (ARGB Long) of the detection-zone highlight overlay shown while
      *  tuning the zone on the customization sub-page. Default = translucent
      *  accent yellow. */
     val zoneHighlightColor: Long = 0x66FFC83A,
-    /** Visual style. Default mirrors the DOCK's theme with the gradient stops
-     *  FLIPPED (start/end swapped) so the top bar reads as a sibling of the dock
-     *  on a fresh install rather than identical. Derived from BarStyle()'s dock
-     *  defaults so the two never drift. Defaults only — a user who has customized
-     *  the top bar keeps their saved style. */
-    val style: BarStyle = BarStyle().run { copy(colorA = colorB, colorB = colorA) },
+    /** Visual style. Default matches the dock's slate gradient (BarStyle()). */
+    val style: BarStyle = BarStyle(),
     /** Dwell threshold in milliseconds (0–3000 in 250ms steps) that the cursor
      *  must stay inside the top bar's reveal zone before it pops up. */
     val revealDelayMs: Int = DEFAULT_REVEAL_DELAY_MS,

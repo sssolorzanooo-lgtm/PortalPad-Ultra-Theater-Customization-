@@ -169,7 +169,7 @@ class KeyboardRelayActivity : PinnedDensityActivity() {
                     ).first(),
                     autoOpen = p.bool(
                         com.portalpad.app.data.PreferencesRepository.Keys.AUTO_OPEN_RELAY_ON_FIELD,
-                        default = true,
+                        default = false,
                     ).first(),
                     androidTab = p.bool(
                         com.portalpad.app.data.PreferencesRepository.Keys.RELAY_OPENS_ON_ANDROID_TAB,
@@ -185,7 +185,7 @@ class KeyboardRelayActivity : PinnedDensityActivity() {
                     ).first(),
                     ppVoice = p.bool(
                         com.portalpad.app.data.PreferencesRepository.Keys.PORTALPAD_KB_VOICE,
-                        default = false,
+                        default = true,
                     ).first(),
                 )
                 mode == com.portalpad.app.ui.common.KeyboardMode.TEXT_BOX

@@ -550,7 +550,7 @@ class PreferencesRepository(private val context: Context) {
     }
     /** Automatically open PortalPad's main Start screen on external display connect when service is stopped. */
     val autoOpenMainOnDisplayConnect: Flow<Boolean> = context.dataStore.data.map { p ->
-        p[Keys.AUTO_OPEN_MAIN_ON_DISPLAY_CONNECT] ?: false
+        p[Keys.AUTO_OPEN_MAIN_ON_DISPLAY_CONNECT] ?: true
     }.distinctUntilChanged()
     suspend fun setAutoOpenMainOnDisplayConnect(enabled: Boolean) = context.dataStore.edit {
         it[Keys.AUTO_OPEN_MAIN_ON_DISPLAY_CONNECT] = enabled
@@ -644,7 +644,7 @@ class PreferencesRepository(private val context: Context) {
         /** Canonical nav-button order; also the default when the pref is unset or
          *  corrupt. Adding a new nav button here makes it auto-appear (appended)
          *  for users who already have a saved order. */
-        val DEFAULT_NAV_ORDER = listOf("back", "home", "appdrawer", "keyboard")
+        val DEFAULT_NAV_ORDER = listOf("appdrawer", "home", "back", "keyboard")
 
         /** Parse a stored CSV order into a clean list: known ids only, de-duped,
          *  with any missing canonical ids appended in canonical order so the result
@@ -924,13 +924,13 @@ class PreferencesRepository(private val context: Context) {
         it[Keys.EXT_MOUSE_AUTO_CAPTURE] ?: true
     }
     val readerFlipMethod: Flow<Int> = context.dataStore.data.map { it[Keys.READER_FLIP_METHOD] ?: 1 }
-    val remoteInputMode: Flow<Int> = context.dataStore.data.map { it[Keys.REMOTE_INPUT_MODE] ?: 0 }
+    val remoteInputMode: Flow<Int> = context.dataStore.data.map { it[Keys.REMOTE_INPUT_MODE] ?: 2 }
     val remoteGesturePreset: Flow<Int> =
         context.dataStore.data.map { it[Keys.REMOTE_GESTURE_PRESET] ?: 0 }
     val remoteGestureRailLeft: Flow<Boolean> =
         context.dataStore.data.map { it[Keys.REMOTE_GESTURE_RAIL_LEFT] ?: false }
-    // Global haptic strength (ms). Default 25 = Medium. 0 = Off.
-    val vibrationMs: Flow<Int> = context.dataStore.data.map { it[Keys.VIBRATION_MS] ?: 25 }
+    // Global haptic strength (ms). Default 10 = Light. 0 = Off.
+    val vibrationMs: Flow<Int> = context.dataStore.data.map { it[Keys.VIBRATION_MS] ?: 10 }
     fun bool(key: Preferences.Key<Boolean>, default: Boolean = false): Flow<Boolean> =
         context.dataStore.data.map { it[key] ?: default }
 
@@ -1324,7 +1324,7 @@ enum class MirrorKeepAwakeMode(
 
     companion object {
         fun fromId(id: String?): MirrorKeepAwakeMode =
-            entries.firstOrNull { it.id == id } ?: OFF
+            entries.firstOrNull { it.id == id } ?: DIM_SCREEN
     }
 }
 

@@ -84,7 +84,7 @@ class PortalPadApp : Application() {
         }
 
     @Volatile private var currentAccessMode: AccessMode = AccessMode.NONE
-    @Volatile var autoOpenMainOnDisplayConnectEnabled: Boolean = false
+    @Volatile var autoOpenMainOnDisplayConnectEnabled: Boolean = true
     @Volatile private var lastAutoOpenMainAtMs: Long = 0L
 
     /** Shared Shizuku UserService binder (lazy — only binds when needed). */
@@ -574,8 +574,8 @@ class PortalPadApp : Application() {
             // take the plain startActivityOnDisplay branch below, which already
             // arms the permission-dialog watch for fullscreen launches.
             val asWindow = !forceFullscreen && desktop && runCatching {
-                prefs.bool(com.portalpad.app.data.PreferencesRepository.Keys.DOCK_OPENS_FREEFORM, default = true).first()
-            }.getOrDefault(true)
+                prefs.bool(com.portalpad.app.data.PreferencesRepository.Keys.DOCK_OPENS_FREEFORM, default = false).first()
+            }.getOrDefault(false)
             if (asWindow) {
                 val launched = runCatching {
                     val idx = freeform.nextLaunchIndex()
@@ -588,8 +588,8 @@ class PortalPadApp : Application() {
                     // dock path's feedback).
                     val open = freeform.countExternalWindows()
                     val max = runCatching {
-                        prefs.int(com.portalpad.app.data.PreferencesRepository.Keys.MAX_WINDOWS, 5).first()
-                    }.getOrDefault(5)
+                        prefs.int(com.portalpad.app.data.PreferencesRepository.Keys.MAX_WINDOWS, 3).first()
+                    }.getOrDefault(3)
                     if (open >= max) {
                         val disp = runCatching {
                             (getSystemService(android.content.Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager)
@@ -1046,11 +1046,7 @@ class PortalPadApp : Application() {
         appScope.launch {
             prefs.bool(
                 com.portalpad.app.data.PreferencesRepository.Keys.AUTO_OPEN_RELAY_ON_FIELD,
-                // TRUE = the typing page opens on a field tap (historical
-                // behavior, restored after the v1.5 native-first default left a
-                // field tap doing NOTHING). Must match the SettingsScreen toggle
-                // default and Reset.
-                default = true,
+                default = false,
             ).collectLatest {
                 injector.autoOpenRelayEnabled = it
                 // This flag joined the system-keyboard suppression gate (the
@@ -1121,7 +1117,7 @@ class PortalPadApp : Application() {
         appScope.launch {
             prefs.bool(
                 com.portalpad.app.data.PreferencesRepository.Keys.PORTALPAD_KB_VOICE,
-                default = false,
+                default = true,
             ).collectLatest {
                 injector.portalPadKbVoiceEnabled = it
                 if (!it) {

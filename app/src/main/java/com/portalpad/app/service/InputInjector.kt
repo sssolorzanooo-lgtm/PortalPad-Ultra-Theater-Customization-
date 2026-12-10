@@ -99,8 +99,8 @@ class InputInjector(
      *  - invertScroll: flip scroll direction
      */
     @Volatile var cursorSpeed: Float = 1.0f
-    @Volatile var scrollSpeed: Float = 1.0f
-    @Volatile var invertScroll: Boolean = false
+    @Volatile var scrollSpeed: Float = 0.4f
+    @Volatile var invertScroll: Boolean = true
 
     /** Display the events are targeted at. Setting this resets the cursor. */
     var displayId: Int = 0
@@ -1095,7 +1095,7 @@ class InputInjector(
     // pre-built and cached so each click just fires the cached effect with NO
     // per-click allocation — this removes the construction latency that made
     // the buzz feel slightly delayed after a tap.
-    @Volatile var vibrationMs: Int = 25
+    @Volatile var vibrationMs: Int = 10
         set(value) {
             field = value
             // Rebuild the cached effect to match the new strength.
@@ -1134,14 +1134,14 @@ class InputInjector(
 
     /** Mirrors PORTALPAD_KB_VOICE. When true a field tap raises PortalPad's
      *  centered Voice Text-to-Speech overlay on the external display. */
-    @Volatile var portalPadKbVoiceEnabled: Boolean = false
+    @Volatile var portalPadKbVoiceEnabled: Boolean = true
 
     // Pre-built effect for the current strength (rebuilt only on change above).
     @Volatile private var cachedEffect: android.os.VibrationEffect? =
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
             runCatching {
                 android.os.VibrationEffect.createOneShot(
-                    25L, android.os.VibrationEffect.DEFAULT_AMPLITUDE,
+                    10L, android.os.VibrationEffect.DEFAULT_AMPLITUDE,
                 )
             }.getOrNull()
         } else null

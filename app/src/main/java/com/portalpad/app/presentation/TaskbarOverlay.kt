@@ -166,8 +166,8 @@ class TaskbarOverlay(
         val dockCfg = app.prefs.dockConfig
             .collectAsState(initial = com.portalpad.app.data.DockConfig()).value
         val maxWindows = app.prefs.int(
-            com.portalpad.app.data.PreferencesRepository.Keys.MAX_WINDOWS, default = 5,
-        ).collectAsState(initial = 5).value.coerceIn(1, 8)
+            com.portalpad.app.data.PreferencesRepository.Keys.MAX_WINDOWS, default = 3,
+        ).collectAsState(initial = 3).value.coerceIn(1, 8)
 
         // "Close a window to open another" chooser. Non-null while shown; holds
         // the component the user wanted to open once they free a slot.

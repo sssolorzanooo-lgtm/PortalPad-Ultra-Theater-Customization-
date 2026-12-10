@@ -31,16 +31,16 @@ class DockCompactAndPointerHandoffTest {
     }
 
     @Test
-    fun dockConfig_showLabelsDefaultsTrueAndRoundTrips() {
+    fun dockConfig_showLabelsDefaultsFalseAndRoundTrips() {
         val json = Json { ignoreUnknownKeys = true }
         val legacy = json.decodeFromString<DockConfig>("{}")
-        assertTrue(legacy.showLabels)
+        assertFalse(legacy.showLabels)
 
-        val hidden = DockConfig(showLabels = false, labelSizeSp = 14)
-        val encoded = json.encodeToString(DockConfig.serializer(), hidden)
+        val shown = DockConfig(showLabels = true, labelSizeSp = 13)
+        val encoded = json.encodeToString(DockConfig.serializer(), shown)
         val decoded = json.decodeFromString<DockConfig>(encoded)
-        assertFalse(decoded.showLabels)
-        assertEquals(14, decoded.labelSizeSp)
+        assertTrue(decoded.showLabels)
+        assertEquals(13, decoded.labelSizeSp)
     }
 
     @Test

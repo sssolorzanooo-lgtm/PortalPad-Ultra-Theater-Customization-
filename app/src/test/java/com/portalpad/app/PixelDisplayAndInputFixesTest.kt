@@ -21,21 +21,22 @@ import org.robolectric.annotation.Config
 class PixelDisplayAndInputFixesTest {
 
     @Test
-    fun mirrorKeepAwakeMode_roundTripsAllIdsAndDefaultsToOff() {
+    fun mirrorKeepAwakeMode_roundTripsAllIdsAndDefaultsToDimScreen() {
         for (mode in MirrorKeepAwakeMode.entries) {
             assertEquals(mode, MirrorKeepAwakeMode.fromId(mode.id))
         }
-        assertEquals(MirrorKeepAwakeMode.OFF, MirrorKeepAwakeMode.fromId(null))
-        assertEquals(MirrorKeepAwakeMode.OFF, MirrorKeepAwakeMode.fromId(""))
-        assertEquals(MirrorKeepAwakeMode.OFF, MirrorKeepAwakeMode.fromId("unknown_mode"))
+        assertEquals(MirrorKeepAwakeMode.DIM_SCREEN, MirrorKeepAwakeMode.fromId(null))
+        assertEquals(MirrorKeepAwakeMode.DIM_SCREEN, MirrorKeepAwakeMode.fromId(""))
+        assertEquals(MirrorKeepAwakeMode.DIM_SCREEN, MirrorKeepAwakeMode.fromId("unknown_mode"))
     }
 
     @Test
     fun preferencesRepository_persistsKeepAwakeModeAndForceSeparateDisplay() = runBlocking {
         val context: Context = ApplicationProvider.getApplicationContext()
         val prefs = PreferencesRepository(context)
+        prefs.clearAllForFactoryReset()
 
-        assertEquals(MirrorKeepAwakeMode.OFF, prefs.mirrorKeepAwakeMode.first())
+        assertEquals(MirrorKeepAwakeMode.DIM_SCREEN, prefs.mirrorKeepAwakeMode.first())
         assertFalse(prefs.forceSeparateDisplay.first())
 
         prefs.setMirrorKeepAwakeMode(MirrorKeepAwakeMode.OLED_BLACK_OVERLAY)

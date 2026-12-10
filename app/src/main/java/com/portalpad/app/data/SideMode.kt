@@ -26,7 +26,7 @@ fun SideCorner.offsetMultipliers(): Pair<Float, Float> = when (this) {
 @Serializable
 data class SideModeInterface(
     val enabled: Boolean = false,
-    val corner: SideCorner = SideCorner.BR,
+    val corner: SideCorner = SideCorner.TR,
     val sizeTL: Int = 60,
     val sizeTC: Int = 60,
     val sizeTR: Int = 60,

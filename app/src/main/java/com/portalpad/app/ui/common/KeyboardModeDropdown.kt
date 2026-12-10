@@ -249,8 +249,8 @@ fun KeyboardModeDropdown(
     val onExternal by app.prefs.bool(PreferencesRepository.Keys.IME_ON_EXTERNAL, default = false)
         .collectAsState(initial = false)
     val autoOpen by app.prefs
-        .bool(PreferencesRepository.Keys.AUTO_OPEN_RELAY_ON_FIELD, default = true)
-        .collectAsState(initial = true)
+        .bool(PreferencesRepository.Keys.AUTO_OPEN_RELAY_ON_FIELD, default = false)
+        .collectAsState(initial = false)
     val androidTab by app.prefs
         .bool(PreferencesRepository.Keys.RELAY_OPENS_ON_ANDROID_TAB, default = false)
         .collectAsState(initial = false)
@@ -261,8 +261,8 @@ fun KeyboardModeDropdown(
         .bool(PreferencesRepository.Keys.PORTALPAD_KB_FLOATING, default = false)
         .collectAsState(initial = false)
     val ppVoice by app.prefs
-        .bool(PreferencesRepository.Keys.PORTALPAD_KB_VOICE, default = false)
-        .collectAsState(initial = false)
+        .bool(PreferencesRepository.Keys.PORTALPAD_KB_VOICE, default = true)
+        .collectAsState(initial = true)
 
     val stored = KeyboardMode.of(onExternal, autoOpen, androidTab, ppOnDisplay, ppFloating, ppVoice)
     // Optimistic, per the standing rule (4th instance of this class: status strip,
@@ -529,8 +529,8 @@ fun KeyboardModeList(
     val onExternal by app.prefs.bool(PreferencesRepository.Keys.IME_ON_EXTERNAL, default = false)
         .collectAsState(initial = false)
     val autoOpen by app.prefs
-        .bool(PreferencesRepository.Keys.AUTO_OPEN_RELAY_ON_FIELD, default = true)
-        .collectAsState(initial = true)
+        .bool(PreferencesRepository.Keys.AUTO_OPEN_RELAY_ON_FIELD, default = false)
+        .collectAsState(initial = false)
     val androidTab by app.prefs
         .bool(PreferencesRepository.Keys.RELAY_OPENS_ON_ANDROID_TAB, default = false)
         .collectAsState(initial = false)
@@ -541,8 +541,8 @@ fun KeyboardModeList(
         .bool(PreferencesRepository.Keys.PORTALPAD_KB_FLOATING, default = false)
         .collectAsState(initial = false)
     val ppVoice by app.prefs
-        .bool(PreferencesRepository.Keys.PORTALPAD_KB_VOICE, default = false)
-        .collectAsState(initial = false)
+        .bool(PreferencesRepository.Keys.PORTALPAD_KB_VOICE, default = true)
+        .collectAsState(initial = true)
 
     val selected = KeyboardMode.of(onExternal, autoOpen, androidTab, ppOnDisplay, ppFloating, ppVoice)
     LaunchedEffect(selected) { onSelectionShown(selected) }

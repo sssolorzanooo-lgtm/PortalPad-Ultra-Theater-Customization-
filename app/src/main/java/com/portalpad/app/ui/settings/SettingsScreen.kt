@@ -6179,16 +6179,16 @@ private fun ButtonsTab(onPickHome: () -> Unit, onPickBack: () -> Unit, scrollToT
             run {
                 val gOnExternal by prefs.bool(PreferencesRepository.Keys.IME_ON_EXTERNAL, default = false)
                     .collectAsState(initial = false)
-                val gAutoOpen by prefs.bool(PreferencesRepository.Keys.AUTO_OPEN_RELAY_ON_FIELD, default = true)
-                    .collectAsState(initial = true)
+                val gAutoOpen by prefs.bool(PreferencesRepository.Keys.AUTO_OPEN_RELAY_ON_FIELD, default = false)
+                    .collectAsState(initial = false)
                 val gAndroidTab by prefs.bool(PreferencesRepository.Keys.RELAY_OPENS_ON_ANDROID_TAB, default = false)
                     .collectAsState(initial = false)
                 val gPpOnDisplay by prefs.bool(PreferencesRepository.Keys.PORTALPAD_KB_ON_DISPLAY, default = false)
                     .collectAsState(initial = false)
                 val gPpFloating by prefs.bool(PreferencesRepository.Keys.PORTALPAD_KB_FLOATING, default = false)
                     .collectAsState(initial = false)
-                val gPpVoice by prefs.bool(PreferencesRepository.Keys.PORTALPAD_KB_VOICE, default = false)
-                    .collectAsState(initial = false)
+                val gPpVoice by prefs.bool(PreferencesRepository.Keys.PORTALPAD_KB_VOICE, default = true)
+                    .collectAsState(initial = true)
                 val kbMode = com.portalpad.app.ui.common.KeyboardMode.of(
                     gOnExternal, gAutoOpen, gAndroidTab, gPpOnDisplay, gPpFloating, gPpVoice,
                 )
@@ -6325,8 +6325,8 @@ private fun ButtonsTab(onPickHome: () -> Unit, onPickBack: () -> Unit, scrollToT
                 "Medium" to 25,
                 "Strong" to 40,
             )
-            val vibMs by prefs.vibrationMs.collectAsState(initial = 25)
-            val vibLabel = vibOptions.firstOrNull { it.second == vibMs }?.first ?: "Medium"
+            val vibMs by prefs.vibrationMs.collectAsState(initial = 10)
+            val vibLabel = vibOptions.firstOrNull { it.second == vibMs }?.first ?: "Light"
             var vibExpanded by remember { mutableStateOf(false) }
             com.portalpad.app.ui.common.AttachedDropdownBox(
                 expanded = vibExpanded,
@@ -6384,19 +6384,22 @@ private fun ButtonsTab(onPickHome: () -> Unit, onPickBack: () -> Unit, scrollToT
                         prefs.setBool(PreferencesRepository.Keys.EDGE_SCROLL, true)
                         prefs.setString(PreferencesRepository.Keys.EDGE_SCROLL_SIDE, "right")
                         prefs.setFloat(PreferencesRepository.Keys.CURSOR_SPEED, 1.0f)
-                        prefs.setFloat(PreferencesRepository.Keys.SCROLL_SPEED, 1.0f)
-                        prefs.setBool(PreferencesRepository.Keys.INVERT_SCROLL, false)
+                        prefs.setFloat(PreferencesRepository.Keys.SCROLL_SPEED, 0.4f)
+                        prefs.setBool(PreferencesRepository.Keys.INVERT_SCROLL, true)
                         prefs.setBool(PreferencesRepository.Keys.SHOW_FINGER_DOTS, false)
-                        prefs.setVibrationMs(25)
+                        prefs.setVibrationMs(10)
                         prefs.setBool(PreferencesRepository.Keys.ENABLE_MOUSE_HOVER, true)
+                        prefs.setBool(PreferencesRepository.Keys.MEDIA_AUTOHIDE_CURSOR, true)
+                        prefs.setInt(PreferencesRepository.Keys.MEDIA_AUTOHIDE_CURSOR_SEC, 3)
                         prefs.setFloat(PreferencesRepository.Keys.AIR_MOUSE_SENSITIVITY, 20f)
                         prefs.setFloat(PreferencesRepository.Keys.AIR_MOUSE_SMOOTHING, 0.3f)
                         prefs.setBool(PreferencesRepository.Keys.AIR_MOUSE_INVERT_X, false)
                         prefs.setBool(PreferencesRepository.Keys.AIR_MOUSE_INVERT_Y, false)
                         prefs.setBool(PreferencesRepository.Keys.SHOW_KEYBOARD, true)
-                        prefs.setBool(PreferencesRepository.Keys.IME_ON_EXTERNAL, false)
-                        prefs.setBool(PreferencesRepository.Keys.AUTO_OPEN_RELAY_ON_FIELD, true)
-                        prefs.setBool(PreferencesRepository.Keys.RELAY_OPENS_ON_ANDROID_TAB, false)
+                        com.portalpad.app.ui.common.KeyboardMode.apply(
+                            prefs,
+                            com.portalpad.app.ui.common.KeyboardMode.VOICE,
+                        )
                     }
                 },
                 onCancel = { showResetConfirm = false },
@@ -7304,10 +7307,10 @@ private fun MediaCursorHideSection() {
         }.getOrDefault(false)
     }
 
-    val enabled by prefs.bool(PreferencesRepository.Keys.MEDIA_AUTOHIDE_CURSOR, default = false)
-        .collectAsState(initial = false)
-    val secs by prefs.int(PreferencesRepository.Keys.MEDIA_AUTOHIDE_CURSOR_SEC, default = 5)
-        .collectAsState(initial = 5)
+    val enabled by prefs.bool(PreferencesRepository.Keys.MEDIA_AUTOHIDE_CURSOR, default = true)
+        .collectAsState(initial = true)
+    val secs by prefs.int(PreferencesRepository.Keys.MEDIA_AUTOHIDE_CURSOR_SEC, default = 3)
+        .collectAsState(initial = 3)
 
     fun openNotifSettings() = runCatching {
         if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -7333,7 +7336,7 @@ private fun MediaCursorHideSection() {
         label = "Auto-hide cursor during media playback",
         desc = "When fullscreen media is playing on the external display, hide the cursor after a few idle seconds. It reappears the moment you use the trackpad again. (Stays visible for media in a freeform window.)",
         key = PreferencesRepository.Keys.MEDIA_AUTOHIDE_CURSOR,
-        default = false,
+        default = true,
     )
     if (enabled && !notifEnabled) {
         // Listener required for playback detection — offer to grant it.
@@ -7673,7 +7676,7 @@ private fun KeyboardDisplaySelector() {
         )
         Spacer(Modifier.size(8.dp))
         // Notes describe the SELECTED mode, so the picker has to report it back.
-        var shown by remember { mutableIntStateOf(com.portalpad.app.ui.common.KeyboardMode.CUSTOM) }
+        var shown by remember { mutableIntStateOf(com.portalpad.app.ui.common.KeyboardMode.VOICE) }
         com.portalpad.app.ui.common.KeyboardModeDropdown(onSelectionShown = { shown = it })
         Spacer(Modifier.size(10.dp))
         // showReliability = false (SH, 2026-07-24): the family band above
@@ -8200,7 +8203,7 @@ fun DisplaySubpage(onBack: () -> Unit) {
                 }
             }
             SectionCard(title = "Mirroring keep-awake") {
-                val keepAwakeMode by app.prefs.mirrorKeepAwakeMode.collectAsState(initial = MirrorKeepAwakeMode.OFF)
+                val keepAwakeMode by app.prefs.mirrorKeepAwakeMode.collectAsState(initial = MirrorKeepAwakeMode.DIM_SCREEN)
                 Text(
                     "Choose how your phone screen stays awake while mirroring to an external display, so screen timeout does not turn off the external picture.",
                     color = PhoneOnSurfaceMuted,
@@ -9659,13 +9662,13 @@ private fun DockCustomizationPage(onBack: () -> Unit) {
                         scope.launch {
                             prefs.setDockConfig(
                                 dockCfg.copy(
-                                    showLabels = true,
-                                    iconSizeDp = 60,
-                                    labelSizeSp = 13,
-                                    dockWidthPct = 92,
-                                    autoHideAfterSec = 7,
-                                    revealZoneHeightPx = 3,
-                                    revealZoneWidthPct = 50,
+                                    showLabels = false,
+                                    iconSizeDp = 48,
+                                    labelSizeSp = 14,
+                                    dockWidthPct = 68,
+                                    autoHideAfterSec = 3,
+                                    revealZoneHeightPx = 1,
+                                    revealZoneWidthPct = 38,
                                     zoneHighlightColor = 0x66FFC83A,
                                     revealDelayMs = com.portalpad.app.data.DEFAULT_REVEAL_DELAY_MS,
                                 ),
@@ -9922,11 +9925,12 @@ private fun TopBarCustomizationPage(onBack: () -> Unit) {
                             prefs.setTopBarConfig(
                                 topBarCfg.copy(
                                     position = com.portalpad.app.data.TopBarPosition.CENTER,
-                                    widthPct = 70,
-                                    revealZoneHeightPx = 3,
-                                    revealZoneWidthPct = 50,
+                                    widthPct = 30,
+                                    sizePct = 60,
+                                    revealZoneHeightPx = 1,
+                                    revealZoneWidthPct = 35,
                                     zoneHighlightColor = 0x66FFC83A,
-                                    autoHideAfterSec = 0,
+                                    autoHideAfterSec = 2,
                                     revealDelayMs = com.portalpad.app.data.DEFAULT_REVEAL_DELAY_MS,
                                 ),
                             )
@@ -10406,7 +10410,7 @@ private fun DisplayTab(
                 label = "Auto-open PortalPad when display connects",
                 desc = "Automatically open PortalPad's Start screen on your phone when an external display plugs in while Start Service is off, so you can tap Start Service right away. When the service is already running, normal connect behavior runs unchanged.",
                 key = PreferencesRepository.Keys.AUTO_OPEN_MAIN_ON_DISPLAY_CONNECT,
-                default = false,
+                default = true,
                 testTag = "display_tab_auto_open_main_switch",
             )
             HorizontalDivider(
@@ -10507,7 +10511,7 @@ private fun DisplayTab(
                 label = "Open dock apps in a window",
                 desc = "In desktop mode, tapping a dock app opens it as a window instead of filling the display.",
                 key = PreferencesRepository.Keys.DOCK_OPENS_FREEFORM,
-                default = true,
+                default = false,
             )
             ToggleRowWithDesc(
                 label = "Handle permission prompts on the phone",
@@ -10527,8 +10531,8 @@ private fun DisplayTab(
                 color = PhonePrimaryDim.copy(alpha = 0.45f),
                 modifier = Modifier.padding(vertical = 4.dp),
             )
-            val maxWin by prefs.int(PreferencesRepository.Keys.MAX_WINDOWS, default = 5)
-                .collectAsState(initial = 5)
+            val maxWin by prefs.int(PreferencesRepository.Keys.MAX_WINDOWS, default = 3)
+                .collectAsState(initial = 3)
             Text(
                 "Maximum open windows: $maxWin",
                 color = PhoneOnSurface,
@@ -10638,7 +10642,7 @@ private fun DisplayTab(
                 color = PhoneOnSurfaceMuted,
                 style = MaterialTheme.typography.bodySmall,
             )
-            val keepAwakeMode by prefs.mirrorKeepAwakeMode.collectAsState(initial = MirrorKeepAwakeMode.OFF)
+            val keepAwakeMode by prefs.mirrorKeepAwakeMode.collectAsState(initial = MirrorKeepAwakeMode.DIM_SCREEN)
             var keepAwakeExpanded by remember { mutableStateOf(false) }
             com.portalpad.app.ui.common.AttachedDropdownBox(
                 expanded = keepAwakeExpanded,
@@ -10792,17 +10796,17 @@ private fun DisplayTab(
                     scope.launch {
                         prefs.setForceSeparateDisplay(false)
                         prefs.setAutoLaunchOnStart(com.portalpad.app.data.AutoLaunch.Wallpaper)
-                        prefs.setAutoOpenMainOnDisplayConnect(false)
+                        prefs.setAutoOpenMainOnDisplayConnect(true)
                         prefs.setBool(PreferencesRepository.Keys.AUTO_RESUME_LAST_APP_30M, true)
                         prefs.setBool(PreferencesRepository.Keys.FORWARD_VIDEO_ON_CONNECT, true)
                         prefs.setBool(PreferencesRepository.Keys.FORWARD_RECENT_VIDEO_45S, true)
                         prefs.setBool(PreferencesRepository.Keys.DESKTOP_MODE_ENABLED, false)
-                        prefs.setBool(PreferencesRepository.Keys.DOCK_OPENS_FREEFORM, true)
+                        prefs.setBool(PreferencesRepository.Keys.DOCK_OPENS_FREEFORM, false)
                         prefs.setBool(PreferencesRepository.Keys.PERM_DIALOG_KEEP_ON_EXTERNAL, true)
                         prefs.setBool(PreferencesRepository.Keys.CLOSE_REMOVES_FROM_RECENTS, true)
-                        prefs.setInt(PreferencesRepository.Keys.MAX_WINDOWS, 5)
+                        prefs.setInt(PreferencesRepository.Keys.MAX_WINDOWS, 3)
                         prefs.setAudioOutputMode(AudioOutputMode.AUTO)
-                        prefs.setMirrorKeepAwakeMode(MirrorKeepAwakeMode.OFF)
+                        prefs.setMirrorKeepAwakeMode(MirrorKeepAwakeMode.DIM_SCREEN)
                         prefs.setBool(PreferencesRepository.Keys.ALLOW_LOCKSCREEN, true)
                         prefs.setString(PreferencesRepository.Keys.FORCE_ORIENTATION, OrientationLock.DEFAULT)
                     }
@@ -10975,7 +10979,7 @@ private fun SystemTab(
                 label = "Offer to restore on reconnect",
                 desc = "When you open the trackpad and there's a saved session, ask whether to restore it. Turn off to never be prompted — the \"Restore session\" button above still works manually.",
                 key = PreferencesRepository.Keys.OFFER_RESTORE_ON_RECONNECT,
-                default = true,
+                default = false,
             )
         }
 
@@ -13004,14 +13008,14 @@ private fun TrackpadSurfaceControls() {
         label = "Scroll speed",
         desc = "How far content scrolls per swipe on the trackpad or edge strip.",
         key = PreferencesRepository.Keys.SCROLL_SPEED,
-        default = 1.0f,
+        default = 0.4f,
         range = 0.4f..3.0f,
     )
     ToggleRowWithDesc(
         label = "Invert scroll direction",
         desc = "Reverse the scroll direction (natural vs. traditional).",
         key = PreferencesRepository.Keys.INVERT_SCROLL,
-        default = false,
+        default = true,
     )
     ToggleRowWithDesc(
         label = "Edge scroll strip",
@@ -13227,7 +13231,7 @@ private fun AutoDisableRow() {
     val app = PortalPadApp.instance
     val scope = rememberCoroutineScope()
     val raw by app.prefs.rawDataStore.data.collectAsState(initial = null)
-    val current = raw?.get(PreferencesRepository.Keys.AUTO_DISABLE_AFTER_MIN) ?: 0
+    val current = raw?.get(PreferencesRepository.Keys.AUTO_DISABLE_AFTER_MIN) ?: 30
 
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text(

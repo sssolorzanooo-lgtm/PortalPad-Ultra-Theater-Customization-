@@ -219,10 +219,10 @@ class FreeformManager(private val accessProvider: () -> ElevatedAccess) {
         val maxWindows = runCatching {
             kotlinx.coroutines.runBlocking {
                 PortalPadApp.instance.prefs.int(
-                    com.portalpad.app.data.PreferencesRepository.Keys.MAX_WINDOWS, 5,
+                    com.portalpad.app.data.PreferencesRepository.Keys.MAX_WINDOWS, 3,
                 ).first()
             }
-        }.getOrDefault(5).coerceIn(1, 8)
+        }.getOrDefault(3).coerceIn(1, 8)
         val openCount = countExternalWindows()
         // A flap recovery is RE-opening windows the user already had — never block
         // it on the window cap. Without this, a transient extra during recovery

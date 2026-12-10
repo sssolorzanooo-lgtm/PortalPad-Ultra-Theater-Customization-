@@ -1036,8 +1036,8 @@ internal fun DockBar(
             (config.dockWidthPct.coerceIn(40, 100) / 100f)).toDp().value
     }
     val barMaxWindows by com.portalpad.app.PortalPadApp.instance.prefs
-        .int(com.portalpad.app.data.PreferencesRepository.Keys.MAX_WINDOWS, default = 5)
-        .collectAsState(initial = 5)
+        .int(com.portalpad.app.data.PreferencesRepository.Keys.MAX_WINDOWS, default = 3)
+        .collectAsState(initial = 3)
     val bothBars = openTasks.isNotEmpty() && runningTasks.isNotEmpty()
     val openBarEstDp = barEstWidthDp(
         "${openTasks.size} / $barMaxWindows " +
@@ -6030,10 +6030,10 @@ internal fun launchAppInfoFromDock(ctx: android.content.Context, pkg: String) {
         val max = runCatching {
             kotlinx.coroutines.runBlocking {
                 app.prefs.int(
-                    com.portalpad.app.data.PreferencesRepository.Keys.MAX_WINDOWS, 5,
+                    com.portalpad.app.data.PreferencesRepository.Keys.MAX_WINDOWS, 3,
                 ).first()
             }
-        }.getOrDefault(5).coerceIn(1, 8)
+        }.getOrDefault(3).coerceIn(1, 8)
         val open = runCatching { app.freeform.countExternalWindows() }.getOrDefault(0)
         if (open >= max) {
             runCatching {

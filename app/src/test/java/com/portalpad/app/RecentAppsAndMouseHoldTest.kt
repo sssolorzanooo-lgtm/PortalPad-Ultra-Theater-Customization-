@@ -86,15 +86,15 @@ class RecentAppsAndMouseHoldTest {
     }
 
     @Test
-    fun dockConfig_showRecentAppsDefaultsTrueAndRoundTrips() {
+    fun dockConfig_showRecentAppsDefaultsFalseAndRoundTrips() {
         val json = Json { ignoreUnknownKeys = true }
         val legacy = json.decodeFromString<DockConfig>("{}")
-        assertTrue(legacy.showRecentAppsButton)
+        assertFalse(legacy.showRecentAppsButton)
 
-        val disabled = DockConfig(showRecentAppsButton = false)
-        val encoded = json.encodeToString(DockConfig.serializer(), disabled)
+        val enabled = DockConfig(showRecentAppsButton = true)
+        val encoded = json.encodeToString(DockConfig.serializer(), enabled)
         val decoded = json.decodeFromString<DockConfig>(encoded)
-        assertFalse(decoded.showRecentAppsButton)
+        assertTrue(decoded.showRecentAppsButton)
     }
 
     @Test

@@ -167,7 +167,7 @@ class PortalPadForegroundService : Service() {
     // .first() every tick. Kept current by long-lived collectors; behavior-identical,
     // just avoids per-tick flow-collection setup.
     @Volatile private var floatingBubbleEnabled: Boolean = true
-    @Volatile private var autoDisableAfterMin: Int = 0
+    @Volatile private var autoDisableAfterMin: Int = 30
     // Debounce for flap-recovery so a display that flaps repeatedly (e.g. a
     // screen-off that keeps reaping the Shizuku shell process) can't trigger a
     // storm of move/restore attempts.
@@ -1363,11 +1363,11 @@ class PortalPadForegroundService : Service() {
                 .collectLatest { app.injector.cursorSpeed = it }
         }
         scope.launch {
-            app.prefs.float(PreferencesRepository.Keys.SCROLL_SPEED, default = 1.0f)
+            app.prefs.float(PreferencesRepository.Keys.SCROLL_SPEED, default = 0.4f)
                 .collectLatest { app.injector.scrollSpeed = it }
         }
         scope.launch {
-            app.prefs.bool(PreferencesRepository.Keys.INVERT_SCROLL, default = false)
+            app.prefs.bool(PreferencesRepository.Keys.INVERT_SCROLL, default = true)
                 .collectLatest { app.injector.invertScroll = it }
         }
         // When the user toggles "Custom cursor on external display", re-attach
@@ -1390,7 +1390,7 @@ class PortalPadForegroundService : Service() {
         // collectLatest on the toggle means turning it off cancels the loop and
         // we restore the cursor.
         scope.launch {
-            app.prefs.bool(PreferencesRepository.Keys.MEDIA_AUTOHIDE_CURSOR, default = false)
+            app.prefs.bool(PreferencesRepository.Keys.MEDIA_AUTOHIDE_CURSOR, default = true)
                 .collectLatest { enabled ->
                     if (!enabled) {
                         // Feature off: make sure we're not leaving the cursor hidden.
@@ -1416,7 +1416,7 @@ class PortalPadForegroundService : Service() {
                         while (true) {
                             kotlinx.coroutines.delay(500L)
                             val secs = app.prefs
-                                .int(PreferencesRepository.Keys.MEDIA_AUTOHIDE_CURSOR_SEC, default = 5)
+                                .int(PreferencesRepository.Keys.MEDIA_AUTOHIDE_CURSOR_SEC, default = 3)
                                 .first()
                                 .coerceIn(1, 60)
                             val playing = runCatching { app.media.isPlaying() }.getOrDefault(false)
@@ -4544,7 +4544,7 @@ class PortalPadForegroundService : Service() {
         val app = applicationContext as PortalPadApp
         autoDisableJob = scope.launch {
             launch {
-                app.prefs.int(PreferencesRepository.Keys.AUTO_DISABLE_AFTER_MIN, 0)
+                app.prefs.int(PreferencesRepository.Keys.AUTO_DISABLE_AFTER_MIN, 30)
                     .collect { autoDisableAfterMin = it }
             }
             while (true) {

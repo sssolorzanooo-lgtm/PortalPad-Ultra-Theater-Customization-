@@ -1115,10 +1115,10 @@ class DockOverlay(
                 val max = runCatching {
                     runBlocking {
                         app.prefs.int(
-                            com.portalpad.app.data.PreferencesRepository.Keys.MAX_WINDOWS, 5,
+                            com.portalpad.app.data.PreferencesRepository.Keys.MAX_WINDOWS, 3,
                         ).first()
                     }
-                }.getOrDefault(5)
+                }.getOrDefault(3)
                 Log.d(TAG, "launchNewWindowFromDock blocked (cap) → window-limit for disp ${display.displayId}")
                 mainHandler.post { showWindowLimitManager(app, max) }
             }
@@ -1140,10 +1140,10 @@ class DockOverlay(
             runBlocking {
                 app.prefs.bool(
                     com.portalpad.app.data.PreferencesRepository.Keys.DOCK_OPENS_FREEFORM,
-                    default = true,
+                    default = false,
                 ).first()
             }
-        }.getOrDefault(true)
+        }.getOrDefault(false)
 
         if (asWindow) {
             Log.d(TAG, "launchFromDock: desktop=$desktop asWindow=true → freeform launch $component on disp ${display.displayId}")
@@ -1184,10 +1184,10 @@ class DockOverlay(
                     val max = runCatching {
                         runBlocking {
                             app.prefs.int(
-                                com.portalpad.app.data.PreferencesRepository.Keys.MAX_WINDOWS, 5,
+                                com.portalpad.app.data.PreferencesRepository.Keys.MAX_WINDOWS, 3,
                             ).first()
                         }
-                    }.getOrDefault(5)
+                    }.getOrDefault(3)
                     Log.d(TAG, "launchFromDock blocked (cap) → window-limit (toast + phone) for disp ${display.displayId}")
                     mainHandler.post { showWindowLimitManager(app, max) }
                 }

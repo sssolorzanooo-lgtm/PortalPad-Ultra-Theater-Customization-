@@ -60,9 +60,9 @@ class TheaterModeTest {
             ),
             TheaterRoom.entries.map { it.title },
         )
-        assertEquals(TheaterRoom.HOME_BASEMENT_MEDIA, TheaterRoom.fromId("crimson_velvet"))
-        assertEquals(TheaterRoom.HOME_BASEMENT_MEDIA, TheaterRoom.fromId("monochrome_acoustic"))
-        assertEquals(TheaterRoom.HOME_BASEMENT_MEDIA, TheaterRoom.fromId("amber_mezzanine"))
+        assertEquals(TheaterRoom.HOME_LIVING_DEN, TheaterRoom.fromId("crimson_velvet"))
+        assertEquals(TheaterRoom.HOME_LIVING_DEN, TheaterRoom.fromId("monochrome_acoustic"))
+        assertEquals(TheaterRoom.HOME_LIVING_DEN, TheaterRoom.fromId("amber_mezzanine"))
 
         TheaterRoom.entries.forEach { room ->
             assertTrue("screenLeft < screenRight for ${room.id}", room.screenLeft in 0.1f..0.5f)
@@ -164,7 +164,7 @@ class TheaterModeTest {
         assertTrue(initial.featureEnabled)
         assertFalse(initial.active)
         assertFalse(initial.isFramingDisplay())
-        assertEquals(TheaterRoom.HOME_BASEMENT_MEDIA, initial.room)
+        assertEquals(TheaterRoom.HOME_LIVING_DEN, initial.room)
         assertEquals(65, initial.zoomPct)
 
         // Legacy configs stored with featureEnabled = false still frame when active

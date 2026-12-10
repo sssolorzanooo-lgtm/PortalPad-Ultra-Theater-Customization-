@@ -167,7 +167,7 @@ enum class TheaterRoom(
 
     companion object {
         fun fromId(id: String?): TheaterRoom =
-            entries.firstOrNull { it.id == id } ?: HOME_BASEMENT_MEDIA
+            entries.firstOrNull { it.id == id } ?: HOME_LIVING_DEN
     }
 }
 
@@ -214,7 +214,7 @@ data class TheaterZoomFrame(
 data class TheaterModeConfig(
     val featureEnabled: Boolean = true,
     val active: Boolean = false,
-    val roomId: String = TheaterRoom.HOME_BASEMENT_MEDIA.id,
+    val roomId: String = TheaterRoom.HOME_LIVING_DEN.id,
     val zoomPct: Int = DEFAULT_THEATER_ZOOM_PCT,
 ) {
     val room: TheaterRoom get() = TheaterRoom.fromId(roomId)

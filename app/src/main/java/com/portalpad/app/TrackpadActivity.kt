@@ -1297,9 +1297,9 @@ private fun RestoreSessionOffer() {
         if (app.isFlapRecovering()) return@LaunchedEffect
         // User can disable the auto-popup (manual Settings button still works).
         val offerEnabled = runCatching {
-            app.prefs.bool(com.portalpad.app.data.PreferencesRepository.Keys.OFFER_RESTORE_ON_RECONNECT, default = true)
+            app.prefs.bool(com.portalpad.app.data.PreferencesRepository.Keys.OFFER_RESTORE_ON_RECONNECT, default = false)
                 .first()
-        }.getOrDefault(true)
+        }.getOrDefault(false)
         if (!offerEnabled) return@LaunchedEffect
         val desktop = runCatching {
             app.prefs.bool(com.portalpad.app.data.PreferencesRepository.Keys.DESKTOP_MODE_ENABLED, default = false)
@@ -1582,8 +1582,8 @@ private fun TrackpadScreen(
         com.portalpad.app.data.PreferencesRepository.Keys.IME_ON_EXTERNAL, false,
     ).collectAsState(initial = false).value
     val autoOpenRelayOnField = app.prefs.bool(
-        com.portalpad.app.data.PreferencesRepository.Keys.AUTO_OPEN_RELAY_ON_FIELD, true,
-    ).collectAsState(initial = true).value
+        com.portalpad.app.data.PreferencesRepository.Keys.AUTO_OPEN_RELAY_ON_FIELD, false,
+    ).collectAsState(initial = false).value
     val portalPadKbOnDisplay = app.prefs.bool(
         com.portalpad.app.data.PreferencesRepository.Keys.PORTALPAD_KB_ON_DISPLAY, false,
     ).collectAsState(initial = false).value
@@ -1591,8 +1591,8 @@ private fun TrackpadScreen(
         com.portalpad.app.data.PreferencesRepository.Keys.PORTALPAD_KB_FLOATING, false,
     ).collectAsState(initial = false).value
     val portalPadKbVoice = app.prefs.bool(
-        com.portalpad.app.data.PreferencesRepository.Keys.PORTALPAD_KB_VOICE, false,
-    ).collectAsState(initial = false).value
+        com.portalpad.app.data.PreferencesRepository.Keys.PORTALPAD_KB_VOICE, true,
+    ).collectAsState(initial = true).value
     val tapToClick = app.prefs.bool(
         com.portalpad.app.data.PreferencesRepository.Keys.TAP_TO_CLICK, true,
     ).collectAsState(initial = true).value
@@ -2240,7 +2240,7 @@ private fun TrackpadScreen(
         0.dp
     }
 
-    val keepAwakeMode by app.prefs.mirrorKeepAwakeMode.collectAsState(initial = MirrorKeepAwakeMode.OFF)
+    val keepAwakeMode by app.prefs.mirrorKeepAwakeMode.collectAsState(initial = MirrorKeepAwakeMode.DIM_SCREEN)
     var oledRevealed by remember { mutableStateOf(false) }
     LaunchedEffect(keepAwakeMode) {
         if (keepAwakeMode != MirrorKeepAwakeMode.OLED_BLACK_OVERLAY) {
