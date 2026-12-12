@@ -4,13 +4,14 @@ import kotlinx.serialization.Serializable
 
 /** Position the screen docks to in Side Mode. */
 @Serializable
-enum class SideCorner { TL, TC, TR, BL, BR }
+enum class SideCorner { TL, CENTER, TC, TR, BL, BR }
 
 /** The three input interfaces that each keep their own Side Mode settings. */
 enum class SideInterface { AIR_MOUSE, TRACKPAD, REMOTE }
 
 fun SideCorner.offsetMultipliers(): Pair<Float, Float> = when (this) {
     SideCorner.TL -> -1f to 1f
+    SideCorner.CENTER -> 0f to 0f
     SideCorner.TC -> 0f to 1f
     SideCorner.TR -> 1f to 1f
     SideCorner.BL -> -1f to -1f
@@ -18,9 +19,9 @@ fun SideCorner.offsetMultipliers(): Pair<Float, Float> = when (this) {
 }
 
 /**
- * Per-interface Side Mode state: whether the screen is docked, which position
- * (`TL`, `TC`, `TR`, `BL`, `BR`) is selected, and the docked size (40–90%).
- * All five positions share the same saved size; legacy per-corner fields are
+ * Per-interface Side Mode state: whether the screen is docked/scaled, which position
+ * (`TL`, `CENTER`, `TC`, `TR`, `BL`, `BR`) is selected, and the scaled size (40–99%).
+ * All six positions share the same saved size; legacy per-corner fields are
  * retained for backwards-compatible JSON deserialization.
  */
 @Serializable
@@ -28,6 +29,7 @@ data class SideModeInterface(
     val enabled: Boolean = false,
     val corner: SideCorner = SideCorner.TR,
     val sizeTL: Int = 60,
+    val sizeCenter: Int = 60,
     val sizeTC: Int = 60,
     val sizeTR: Int = 60,
     val sizeBL: Int = 60,
@@ -35,6 +37,7 @@ data class SideModeInterface(
 ) {
     fun sizeFor(c: SideCorner): Int = when (c) {
         SideCorner.TL -> sizeTL
+        SideCorner.CENTER -> sizeCenter
         SideCorner.TC -> sizeTC
         SideCorner.TR -> sizeTR
         SideCorner.BL -> sizeBL
@@ -42,9 +45,10 @@ data class SideModeInterface(
     }
 
     fun withSize(@Suppress("UNUSED_PARAMETER") c: SideCorner, pct: Int): SideModeInterface {
-        val clamped = pct.coerceIn(40, 90)
+        val clamped = pct.coerceIn(40, 99)
         return copy(
             sizeTL = clamped,
+            sizeCenter = clamped,
             sizeTC = clamped,
             sizeTR = clamped,
             sizeBL = clamped,
@@ -53,10 +57,11 @@ data class SideModeInterface(
     }
 
     fun withCorner(newCorner: SideCorner): SideModeInterface {
-        val shared = sizeFor(corner).coerceIn(40, 90)
+        val shared = sizeFor(corner).coerceIn(40, 99)
         return copy(
             corner = newCorner,
             sizeTL = shared,
+            sizeCenter = shared,
             sizeTC = shared,
             sizeTR = shared,
             sizeBL = shared,
@@ -65,7 +70,7 @@ data class SideModeInterface(
     }
 
     fun computeScreenTransform(): Triple<Float, Float, Float> {
-        val s = sizeFor(corner).coerceIn(40, 90) / 100f
+        val s = sizeFor(corner).coerceIn(40, 99) / 100f
         val (mx, my) = corner.offsetMultipliers()
         return Triple(s, (1f - s) * mx, (1f - s) * my)
     }
@@ -105,7 +110,7 @@ data class SideModeConfig(
     )
 
     fun withAllSize(corner: SideCorner, pct: Int, enable: Boolean = true): SideModeConfig {
-        val clamped = pct.coerceIn(40, 90)
+        val clamped = pct.coerceIn(40, 99)
         return copy(
             airMouse = airMouse.withSize(corner, clamped).let {
                 if (enable) it.copy(enabled = true, corner = corner) else it

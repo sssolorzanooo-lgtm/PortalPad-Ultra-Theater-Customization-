@@ -2555,6 +2555,14 @@ private fun TrackpadScreen(
                         if (previewMode) previewCursor?.showAction("Side Mode: Fullscreen (preview)")
                         scope.launch {
                             app.prefs.setSideModeConfig(sideModeConfig.withAllDisabled())
+                            app.prefs.setScreenSizePct(100)
+                        }
+                    },
+                    onSliderSelectOff = {
+                        if (previewMode) previewCursor?.showAction("Side Mode: Fullscreen (preview)")
+                        scope.launch {
+                            app.prefs.setSideModeConfig(sideModeConfig.withAllDisabled())
+                            app.prefs.setScreenSizePct(100)
                         }
                     },
                     onSelectCorner = { corner ->

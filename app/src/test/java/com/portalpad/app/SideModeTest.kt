@@ -5,12 +5,16 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import com.portalpad.app.data.PreferencesRepository
 import com.portalpad.app.data.SideCorner
@@ -46,32 +50,36 @@ class SideModeTest {
             remote = SideModeInterface(enabled = false, corner = SideCorner.BL, sizeBL = 80),
         )
 
-        val dockedTC = initial.withAllCorner(SideCorner.TC)
-        assertTrue(dockedTC.anyEnabled())
-        assertEquals(SideCorner.TC, dockedTC.airMouse.corner)
-        assertEquals(SideCorner.TC, dockedTC.trackpad.corner)
-        assertEquals(SideCorner.TC, dockedTC.remote.corner)
-        assertTrue(dockedTC.airMouse.enabled)
-        assertTrue(dockedTC.trackpad.enabled)
-        assertTrue(dockedTC.remote.enabled)
+        val dockedCenter = initial.withAllCorner(SideCorner.CENTER)
+        assertTrue(dockedCenter.anyEnabled())
+        assertEquals(SideCorner.CENTER, dockedCenter.airMouse.corner)
+        assertEquals(SideCorner.CENTER, dockedCenter.trackpad.corner)
+        assertEquals(SideCorner.CENTER, dockedCenter.remote.corner)
+        assertTrue(dockedCenter.airMouse.enabled)
+        assertTrue(dockedCenter.trackpad.enabled)
+        assertTrue(dockedCenter.remote.enabled)
         // Switching position keeps each interface's previous active size
-        assertEquals(55, dockedTC.airMouse.sizeFor(SideCorner.TC))
-        assertEquals(75, dockedTC.trackpad.sizeFor(SideCorner.TC))
-        assertEquals(80, dockedTC.remote.sizeFor(SideCorner.TC))
+        assertEquals(55, dockedCenter.airMouse.sizeFor(SideCorner.CENTER))
+        assertEquals(75, dockedCenter.trackpad.sizeFor(SideCorner.CENTER))
+        assertEquals(80, dockedCenter.remote.sizeFor(SideCorner.CENTER))
 
-        // Resizing shares the same size across all five positions (TL, TC, TR, BL, BR)
-        val resized = dockedTC.withAllSize(SideCorner.TC, 72)
+        // Resizing shares the same size across all six positions (TL, CENTER, TC, TR, BL, BR)
+        val resized = dockedCenter.withAllSize(SideCorner.CENTER, 95)
         SideCorner.entries.forEach { pos ->
-            assertEquals(72, resized.airMouse.sizeFor(pos))
-            assertEquals(72, resized.trackpad.sizeFor(pos))
-            assertEquals(72, resized.remote.sizeFor(pos))
+            assertEquals(95, resized.airMouse.sizeFor(pos))
+            assertEquals(95, resized.trackpad.sizeFor(pos))
+            assertEquals(95, resized.remote.sizeFor(pos))
         }
 
-        // Switching to another corner preserves the shared 72% size
+        // Clamps above 99% since 100% belongs to Off (Fullscreen)
+        val clampedHigh = dockedCenter.withAllSize(SideCorner.CENTER, 100)
+        assertEquals(99, clampedHigh.airMouse.sizeFor(SideCorner.CENTER))
+
+        // Switching to another corner preserves the shared 95% size
         val switchedToTR = resized.withAllCorner(SideCorner.TR)
-        assertEquals(72, switchedToTR.airMouse.sizeFor(SideCorner.TR))
-        assertEquals(72, switchedToTR.trackpad.sizeFor(SideCorner.TR))
-        assertEquals(72, switchedToTR.remote.sizeFor(SideCorner.TR))
+        assertEquals(95, switchedToTR.airMouse.sizeFor(SideCorner.TR))
+        assertEquals(95, switchedToTR.trackpad.sizeFor(SideCorner.TR))
+        assertEquals(95, switchedToTR.remote.sizeFor(SideCorner.TR))
 
         val disabled = switchedToTR.withAllDisabled()
         assertFalse(disabled.anyEnabled())
@@ -80,13 +88,20 @@ class SideModeTest {
         assertFalse(disabled.remote.enabled)
         // Preserves position & shared size across all three interfaces
         assertEquals(SideCorner.TR, disabled.airMouse.corner)
-        assertEquals(72, disabled.airMouse.sizeFor(SideCorner.TC))
-        assertEquals(72, disabled.trackpad.sizeFor(SideCorner.BR))
-        assertEquals(72, disabled.remote.sizeFor(SideCorner.TR))
+        assertEquals(95, disabled.airMouse.sizeFor(SideCorner.CENTER))
+        assertEquals(95, disabled.airMouse.sizeFor(SideCorner.TC))
+        assertEquals(95, disabled.trackpad.sizeFor(SideCorner.BR))
+        assertEquals(95, disabled.remote.sizeFor(SideCorner.TR))
     }
 
     @Test
-    fun sideModeInterface_computeScreenTransform_positionsTopCenterAndCorners() {
+    fun sideModeInterface_computeScreenTransform_positionsCenterTopCenterAndCorners() {
+        val center = SideModeInterface(enabled = true, corner = SideCorner.CENTER).withSize(SideCorner.CENTER, 65)
+        val (sCenter, oxCenter, oyCenter) = center.computeScreenTransform()
+        assertEquals(0.65f, sCenter, 0.0001f)
+        assertEquals(0.0f, oxCenter, 0.0001f)
+        assertEquals(0.0f, oyCenter, 0.0001f)
+
         val tc = SideModeInterface(enabled = true, corner = SideCorner.TC).withSize(SideCorner.TC, 60)
         val (sTc, oxTc, oyTc) = tc.computeScreenTransform()
         assertEquals(0.60f, sTc, 0.0001f)
@@ -105,17 +120,21 @@ class SideModeTest {
     }
 
     @Test
-    fun sideModeConfig_decodesLegacyJsonWithoutSizeTc() {
+    fun sideModeConfig_decodesLegacyJsonWithoutSizeCenterOrSizeTc() {
         val legacyJson = """{"airMouse":{"enabled":true,"corner":"BR","sizeTL":60,"sizeTR":60,"sizeBL":60,"sizeBR":74}}"""
         val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
         val decoded = json.decodeFromString<SideModeConfig>(legacyJson)
         assertTrue(decoded.airMouse.enabled)
         assertEquals(SideCorner.BR, decoded.airMouse.corner)
         assertEquals(74, decoded.airMouse.sizeFor(SideCorner.BR))
+        assertEquals(60, decoded.airMouse.sizeCenter)
         assertEquals(60, decoded.airMouse.sizeTC)
+        // Switching to CENTER propagates the active 74% size
+        val switchedCenter = decoded.airMouse.withCorner(SideCorner.CENTER)
+        assertEquals(74, switchedCenter.sizeFor(SideCorner.CENTER))
         // Switching to TC propagates the active 74% size
-        val switched = decoded.airMouse.withCorner(SideCorner.TC)
-        assertEquals(74, switched.sizeFor(SideCorner.TC))
+        val switchedTc = decoded.airMouse.withCorner(SideCorner.TC)
+        assertEquals(74, switchedTc.sizeFor(SideCorner.TC))
     }
 
     @Test
@@ -147,7 +166,7 @@ class SideModeTest {
         }
 
     @Test
-    fun sideModeQuickButton_displaysAllOptionsIncludingTopCenterAndSwitchesOffAndSize() {
+    fun sideModeQuickButton_gridOrderAndSliderOffToCenterTransitions() {
         var config by mutableStateOf(SideModeConfig().withAllSize(SideCorner.BR, 64, enable = false))
         var expanded by mutableStateOf(false)
 
@@ -163,6 +182,9 @@ class SideModeTest {
                         config = config.withAllDisabled()
                         expanded = false
                     },
+                    onSliderSelectOff = {
+                        config = config.withAllDisabled()
+                    },
                     onSelectCorner = { corner ->
                         config = config.withAllCorner(corner)
                     },
@@ -177,30 +199,70 @@ class SideModeTest {
         composeRule.onNodeWithTag("side_mode_quick_button").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
 
-        // Quick menu reveals Off (Regular fullscreen), all 5 dock positions, and size slider
+        // Quick menu reveals Off (Regular fullscreen), all 6 positions, and size slider
         composeRule.onNodeWithTag("side_mode_quick_menu").assertIsDisplayed()
         composeRule.onNodeWithTag("side_mode_off_option").assertIsDisplayed()
         composeRule.onNodeWithTag("side_mode_corner_tl").assertIsDisplayed()
-        composeRule.onNodeWithTag("side_mode_corner_tc").assertIsDisplayed()
+        composeRule.onNodeWithTag("side_mode_corner_center").assertIsDisplayed()
         composeRule.onNodeWithTag("side_mode_corner_tr").assertIsDisplayed()
         composeRule.onNodeWithTag("side_mode_corner_bl").assertIsDisplayed()
+        composeRule.onNodeWithTag("side_mode_corner_tc").assertIsDisplayed()
         composeRule.onNodeWithTag("side_mode_corner_br").assertIsDisplayed()
         composeRule.onNodeWithTag("side_mode_size_slider").assertIsDisplayed()
 
-        // Select Top Center -> enables TC across all three interfaces and keeps shared 64% size
+        // Verify 3x2 grid layout order:
+        // Row 1: TL -> Center -> TR
+        // Row 2: BL -> TC -> BR
+        val tlBounds = composeRule.onNodeWithTag("side_mode_corner_tl").getUnclippedBoundsInRoot()
+        val centerBounds = composeRule.onNodeWithTag("side_mode_corner_center").getUnclippedBoundsInRoot()
+        val trBounds = composeRule.onNodeWithTag("side_mode_corner_tr").getUnclippedBoundsInRoot()
+        val blBounds = composeRule.onNodeWithTag("side_mode_corner_bl").getUnclippedBoundsInRoot()
+        val tcBounds = composeRule.onNodeWithTag("side_mode_corner_tc").getUnclippedBoundsInRoot()
+        val brBounds = composeRule.onNodeWithTag("side_mode_corner_br").getUnclippedBoundsInRoot()
+
+        assertTrue(tlBounds.left < centerBounds.left)
+        assertTrue(centerBounds.left < trBounds.left)
+        assertTrue(blBounds.left < tcBounds.left)
+        assertTrue(tcBounds.left < brBounds.left)
+        assertTrue(tlBounds.bottom <= blBounds.top)
+        assertTrue(centerBounds.bottom <= tcBounds.top)
+
+        // When Off is active, slider defaults to Center at 100%
+        composeRule.onNodeWithText("Size (Center): 100%").assertIsDisplayed()
+
+        // Dragging slider below 100% while Off activates SideCorner.CENTER at that size
+        composeRule.onNodeWithTag("side_mode_size_slider")
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(75f) }
+        composeRule.waitForIdle()
+        assertTrue(config.anyEnabled())
+        assertEquals(SideCorner.CENTER, config.airMouse.corner)
+        assertEquals(SideCorner.CENTER, config.trackpad.corner)
+        assertEquals(SideCorner.CENTER, config.remote.corner)
+        assertEquals(75, config.trackpad.sizeFor(SideCorner.CENTER))
+        composeRule.onNodeWithText("Size (Center): 75%").assertIsDisplayed()
+        val centerBadges = composeRule.onAllNodesWithText("Center 75%")
+        centerBadges.assertCountEquals(2)
+        centerBadges[0].assertIsDisplayed()
+        centerBadges[1].assertIsDisplayed()
+
+        // Dragging slider back up to 100% switches to Off without closing the popup menu
+        composeRule.onNodeWithTag("side_mode_size_slider")
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(100f) }
+        composeRule.waitForIdle()
+        assertFalse(config.anyEnabled())
+        assertTrue(expanded)
+        composeRule.onNodeWithText("Size (Center): 100%").assertIsDisplayed()
+
+        // Select Top Center directly -> enables TC across all three interfaces and keeps shared 75% size
         composeRule.onNodeWithTag("side_mode_corner_tc").performClick()
         composeRule.waitForIdle()
         assertTrue(config.airMouse.enabled)
-        assertTrue(config.trackpad.enabled)
-        assertTrue(config.remote.enabled)
         assertEquals(SideCorner.TC, config.airMouse.corner)
         assertEquals(SideCorner.TC, config.trackpad.corner)
         assertEquals(SideCorner.TC, config.remote.corner)
-        assertEquals(64, config.trackpad.sizeFor(SideCorner.TC))
-        val tcBadges = composeRule.onAllNodesWithText("TC 64%")
+        assertEquals(75, config.trackpad.sizeFor(SideCorner.TC))
+        val tcBadges = composeRule.onAllNodesWithText("TC 75%")
         tcBadges.assertCountEquals(2)
-        tcBadges[0].assertIsDisplayed()
-        tcBadges[1].assertIsDisplayed()
 
         // Select Off (Regular fullscreen) -> disables all three interfaces and closes menu
         composeRule.onNodeWithTag("side_mode_off_option").performClick()

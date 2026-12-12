@@ -84,11 +84,12 @@ fun SideModeQuickButton(
     onSelectCorner: (SideCorner) -> Unit,
     onChangeSize: (SideCorner, Int) -> Unit,
     modifier: Modifier = Modifier,
+    onSliderSelectOff: (() -> Unit)? = null,
 ) {
     val activeState = config.forInterface(activeInterface)
     val isSideActive = activeState.enabled
     val activeCorner = activeState.corner
-    val activeSize = activeState.sizeFor(activeCorner).coerceIn(40, 90)
+    val activeSize = activeState.sizeFor(activeCorner).coerceIn(40, 99)
     val buttonDesc = stringResource(R.string.side_mode_cd)
     val arrowRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
@@ -201,6 +202,7 @@ fun SideModeQuickButton(
                     activeCorner = activeCorner,
                     cornerSize = activeSize,
                     onSelectOff = onSelectOff,
+                    onSliderSelectOff = onSliderSelectOff ?: onSelectOff,
                     onSelectCorner = onSelectCorner,
                     onChangeSize = onChangeSize,
                     modifier = Modifier.graphicsLayer { alpha = revealAlpha },
@@ -216,6 +218,7 @@ private fun SideModeQuickMenuCard(
     activeCorner: SideCorner,
     cornerSize: Int,
     onSelectOff: () -> Unit,
+    onSliderSelectOff: () -> Unit,
     onSelectCorner: (SideCorner) -> Unit,
     onChangeSize: (SideCorner, Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -311,7 +314,7 @@ private fun SideModeQuickMenuCard(
             }
         }
 
-        // 3-column dock grid (TL, TC, TR on top; BL, BR below)
+        // 3-column dock grid (TL, Center, TR on top; BL, TC, BR below)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = stringResource(R.string.side_mode_corner_label),
@@ -319,8 +322,8 @@ private fun SideModeQuickMenuCard(
                 style = MaterialTheme.typography.labelMedium,
             )
             val rows = listOf(
-                listOf(SideCorner.TL, SideCorner.TC, SideCorner.TR),
-                listOf(SideCorner.BL, SideCorner.BR, null),
+                listOf(SideCorner.TL, SideCorner.CENTER, SideCorner.TR),
+                listOf(SideCorner.BL, SideCorner.TC, SideCorner.BR),
             )
             rows.forEach { rowCorners ->
                 Row(
@@ -328,50 +331,49 @@ private fun SideModeQuickMenuCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     rowCorners.forEach { corner ->
-                        if (corner == null) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        } else {
-                            val selected = isSideActive && activeCorner == corner
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 54.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(
-                                        if (selected) PhoneAccent.copy(alpha = 0.24f)
-                                        else Color.White.copy(alpha = 0.06f),
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (selected) PhoneAccent else PhoneOnSurfaceMuted.copy(alpha = 0.28f),
-                                        RoundedCornerShape(12.dp),
-                                    )
-                                    .clickable { onSelectCorner(corner) }
-                                    .testTag("side_mode_corner_${corner.name.lowercase()}")
-                                    .padding(vertical = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                SideModeCornerGlyph(
-                                    corner = corner,
-                                    selected = selected,
-                                    activeColor = PhoneAccent,
-                                    modifier = Modifier.size(width = 30.dp, height = 20.dp),
+                        val selected = isSideActive && activeCorner == corner
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 54.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (selected) PhoneAccent.copy(alpha = 0.24f)
+                                    else Color.White.copy(alpha = 0.06f),
                                 )
-                                Text(
-                                    text = corner.shortLabel(),
-                                    color = if (selected) PhoneOnSurface else PhoneOnSurfaceMuted,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                .border(
+                                    1.dp,
+                                    if (selected) PhoneAccent else PhoneOnSurfaceMuted.copy(alpha = 0.28f),
+                                    RoundedCornerShape(12.dp),
                                 )
-                            }
+                                .clickable { onSelectCorner(corner) }
+                                .testTag("side_mode_corner_${corner.name.lowercase()}")
+                                .padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            SideModeCornerGlyph(
+                                corner = corner,
+                                selected = selected,
+                                activeColor = PhoneAccent,
+                                modifier = Modifier.size(width = 30.dp, height = 20.dp),
+                            )
+                            Text(
+                                text = corner.shortLabel(),
+                                color = if (selected) PhoneOnSurface else PhoneOnSurfaceMuted,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            )
                         }
                     }
                 }
             }
         }
 
-        // Corner size slider (always visible inside the menu per user preference)
+        // Size slider: 100% represents Off (Fullscreen); anything below 100%
+        // defaults to Center when starting from Off, or resizes the active position.
+        val sliderTargetCorner = if (isSideActive) activeCorner else SideCorner.CENTER
+        val sliderValue = if (isSideActive) cornerSize else 100
         AnimatedVisibility(
             visible = true,
             enter = fadeIn() + expandVertically(),
@@ -381,17 +383,24 @@ private fun SideModeQuickMenuCard(
                 Text(
                     text = stringResource(
                         R.string.side_mode_size_label,
-                        activeCorner.shortLabel(),
-                        cornerSize,
+                        sliderTargetCorner.shortLabel(),
+                        sliderValue,
                     ),
                     color = PhoneOnSurface,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                 )
                 Slider(
-                    value = cornerSize.toFloat().coerceIn(40f, 90f),
-                    onValueChange = { v -> onChangeSize(activeCorner, v.toInt()) },
-                    valueRange = 40f..90f,
+                    value = sliderValue.toFloat().coerceIn(40f, 100f),
+                    onValueChange = { v ->
+                        val pct = kotlin.math.round(v).toInt().coerceIn(40, 100)
+                        if (pct >= 100) {
+                            if (isSideActive) onSliderSelectOff()
+                        } else {
+                            onChangeSize(sliderTargetCorner, pct)
+                        }
+                    },
+                    valueRange = 40f..100f,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("side_mode_size_slider"),
@@ -436,11 +445,12 @@ fun SideModeCornerGlyph(
         val pad = w * 0.12f
         val left = when (corner) {
             SideCorner.TL, SideCorner.BL -> pad
-            SideCorner.TC -> (w - bw) / 2f
+            SideCorner.CENTER, SideCorner.TC -> (w - bw) / 2f
             SideCorner.TR, SideCorner.BR -> w - pad - bw
         }
         val top = when (corner) {
             SideCorner.TL, SideCorner.TC, SideCorner.TR -> pad * 0.7f
+            SideCorner.CENTER -> (h - bh) / 2f
             SideCorner.BL, SideCorner.BR -> h - pad * 0.7f - bh
         }
         drawRoundRect(
@@ -483,6 +493,7 @@ fun SideModeFullscreenGlyph(
 
 private fun SideCorner.shortLabel(): String = when (this) {
     SideCorner.TL -> "TL"
+    SideCorner.CENTER -> "Center"
     SideCorner.TC -> "TC"
     SideCorner.TR -> "TR"
     SideCorner.BL -> "BL"

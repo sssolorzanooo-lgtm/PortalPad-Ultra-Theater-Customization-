@@ -3692,7 +3692,7 @@ private fun SideCornerGlyph(corner: com.portalpad.app.data.SideCorner, selected:
         val pad = w * 0.12f
         val left = when (corner) {
             com.portalpad.app.data.SideCorner.TL, com.portalpad.app.data.SideCorner.BL -> pad
-            com.portalpad.app.data.SideCorner.TC -> (w - bw) / 2f
+            com.portalpad.app.data.SideCorner.CENTER, com.portalpad.app.data.SideCorner.TC -> (w - bw) / 2f
             com.portalpad.app.data.SideCorner.TR, com.portalpad.app.data.SideCorner.BR -> w - pad - bw
         }
         val top = when (corner) {
@@ -3700,6 +3700,7 @@ private fun SideCornerGlyph(corner: com.portalpad.app.data.SideCorner, selected:
             com.portalpad.app.data.SideCorner.TC,
             com.portalpad.app.data.SideCorner.TR,
             -> pad * 0.7f
+            com.portalpad.app.data.SideCorner.CENTER -> (h - bh) / 2f
             com.portalpad.app.data.SideCorner.BL,
             com.portalpad.app.data.SideCorner.BR,
             -> h - pad * 0.7f - bh
@@ -8491,6 +8492,7 @@ fun DisplaySubpage(onBack: () -> Unit) {
                 }
                 val cornerName = when (si.corner) {
                     com.portalpad.app.data.SideCorner.TL -> "top-left"
+                    com.portalpad.app.data.SideCorner.CENTER -> "center"
                     com.portalpad.app.data.SideCorner.TC -> "top-center"
                     com.portalpad.app.data.SideCorner.TR -> "top-right"
                     com.portalpad.app.data.SideCorner.BL -> "bottom-left"
@@ -8535,88 +8537,88 @@ fun DisplaySubpage(onBack: () -> Unit) {
                         val cornerRows = listOf(
                             listOf(
                                 com.portalpad.app.data.SideCorner.TL,
-                                com.portalpad.app.data.SideCorner.TC,
+                                com.portalpad.app.data.SideCorner.CENTER,
                                 com.portalpad.app.data.SideCorner.TR,
                             ),
                             listOf(
                                 com.portalpad.app.data.SideCorner.BL,
+                                com.portalpad.app.data.SideCorner.TC,
                                 com.portalpad.app.data.SideCorner.BR,
-                                null,
                             ),
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             cornerRows.forEach { rowCorners ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     rowCorners.forEach { corner ->
-                                        if (corner == null) {
-                                            Spacer(Modifier.weight(1f))
-                                        } else {
-                                            val selected = si.corner == corner
-                                            Column(
-                                                Modifier
-                                                    .weight(1f)
-                                                    .heightIn(min = 52.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(
-                                                        if (selected) PhoneAccent.copy(alpha = 0.22f)
-                                                        else Color.White.copy(alpha = 0.06f),
-                                                    )
-                                                    .border(
-                                                        1.dp,
-                                                        if (selected) PhoneAccent else PhoneOnSurfaceMuted.copy(alpha = 0.3f),
-                                                        RoundedCornerShape(10.dp),
-                                                    )
-                                                    .clickable {
-                                                        scope.launch {
-                                                            app.prefs.setSideModeConfig(
-                                                                sideCfg.withInterface(activeIface, si.withCorner(corner)),
-                                                            )
-                                                        }
-                                                    }
-                                                    .testTag("settings_side_mode_corner_${corner.name.lowercase()}")
-                                                    .padding(vertical = 6.dp),
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                                            ) {
-                                                SideCornerGlyph(corner = corner, selected = selected)
-                                                Text(
-                                                    text = corner.name,
-                                                    color = if (selected) PhoneOnSurface else PhoneOnSurfaceMuted,
-                                                    style = MaterialTheme.typography.labelSmall,
+                                        val selected = si.corner == corner
+                                        Column(
+                                            Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 52.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(
+                                                    if (selected) PhoneAccent.copy(alpha = 0.22f)
+                                                    else Color.White.copy(alpha = 0.06f),
                                                 )
-                                            }
+                                                .border(
+                                                    1.dp,
+                                                    if (selected) PhoneAccent else PhoneOnSurfaceMuted.copy(alpha = 0.3f),
+                                                    RoundedCornerShape(10.dp),
+                                                )
+                                                .clickable {
+                                                    scope.launch {
+                                                        app.prefs.setSideModeConfig(
+                                                            sideCfg.withInterface(activeIface, si.withCorner(corner)),
+                                                        )
+                                                    }
+                                                }
+                                                .testTag("settings_side_mode_corner_${corner.name.lowercase()}")
+                                                .padding(vertical = 6.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                                        ) {
+                                            SideCornerGlyph(corner = corner, selected = selected)
+                                            Text(
+                                                text = if (corner == com.portalpad.app.data.SideCorner.CENTER) "Center" else corner.name,
+                                                color = if (selected) PhoneOnSurface else PhoneOnSurfaceMuted,
+                                                style = MaterialTheme.typography.labelSmall,
+                                            )
                                         }
                                     }
                                 }
                             }
                         }
                         Spacer(Modifier.height(14.dp))
-                        val cornerSize = si.sizeFor(si.corner)
+                        val cornerSize = si.sizeFor(si.corner).coerceIn(40, 99)
                         Text(
                             "Screen size: $cornerSize%",
                             color = PhoneOnSurfaceMuted,
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Slider(
-                            value = cornerSize.toFloat().coerceIn(40f, 90f),
+                            value = cornerSize.toFloat().coerceIn(40f, 99f),
                             onValueChange = { v ->
+                                val pct = kotlin.math.round(v).toInt().coerceIn(40, 99)
                                 scope.launch {
                                     app.prefs.disableActiveTheaterRoom()
                                     app.prefs.setSideModeConfig(
-                                        sideCfg.withInterface(activeIface, si.withSize(si.corner, v.toInt())),
+                                        sideCfg.withInterface(activeIface, si.withSize(si.corner, pct)),
                                     )
                                 }
                             },
-                            valueRange = 40f..90f,
+                            valueRange = 40f..99f,
                             colors = sliderColors(),
                         )
-                        val dockTargetText = if (si.corner == com.portalpad.app.data.SideCorner.TC) {
-                            "to the $cornerName edge"
-                        } else {
-                            "into the $cornerName corner"
+                        val positionSummary = when (si.corner) {
+                            com.portalpad.app.data.SideCorner.CENTER ->
+                                "Keeps $ifaceName's screen centered at this size."
+                            com.portalpad.app.data.SideCorner.TC ->
+                                "Docks $ifaceName's screen to the $cornerName edge at this size."
+                            else ->
+                                "Docks $ifaceName's screen into the $cornerName corner at this size."
                         }
                         Text(
-                            "Docks $ifaceName's screen $dockTargetText at this size. " +
+                            "$positionSummary " +
                                 "Switching interface restores that interface\u2019s own position and size. " +
                                 "Adjusts live; saves automatically.",
                             color = PhoneOnSurfaceMuted,
