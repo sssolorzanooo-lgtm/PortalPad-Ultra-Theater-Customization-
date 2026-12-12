@@ -107,6 +107,8 @@ import com.portalpad.app.data.TopBarConfig
 import com.portalpad.app.data.TopBarPosition
 import com.portalpad.app.data.Wallpaper
 import com.portalpad.app.data.WidgetOverlayConfig
+import com.portalpad.app.data.clampDockBottomOffsetDp
+import com.portalpad.app.data.clampTopBarOffsetDp
 import com.portalpad.app.ui.common.toComposeBrush
 import com.portalpad.app.ui.dock.AppIcon
 import com.portalpad.app.ui.dock.FolderIcon
@@ -222,7 +224,7 @@ fun SimulatedDesktopCanvas(
                                     },
                                 )
                                 .padding(
-                                    top = (10f * TOPBAR_TO_DOCK_RATIO * (topBarCfg.sizePct.coerceIn(60, 160) / 100f)).dp,
+                                    top = clampTopBarOffsetDp(topBarCfg.topOffsetDp).dp,
                                     start = 16.dp,
                                     end = 16.dp,
                                 ),
@@ -536,7 +538,16 @@ private fun SimulatedDockStrip(
     val timeText = remember(clockPattern) { SimpleDateFormat(clockPattern, Locale.getDefault()).format(now) }
     val dateText = remember(datePattern) { SimpleDateFormat(datePattern, Locale.getDefault()).format(now) }
 
-    val edgePad = Modifier.padding(16.dp)
+    val edgePad = if (verticalDock) {
+        Modifier.padding(16.dp)
+    } else {
+        Modifier.padding(
+            start = 16.dp,
+            end = 16.dp,
+            top = 16.dp,
+            bottom = clampDockBottomOffsetDp(config.bottomOffsetDp).dp,
+        )
+    }
     if (verticalDock) {
         Column(
             modifier = modifier
@@ -1106,7 +1117,10 @@ private fun SimulatedNotificationDrawer(
         Column(
             modifier = modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 28.dp, bottom = 128.dp)
+                .padding(
+                    end = 28.dp,
+                    bottom = (118 + clampDockBottomOffsetDp(dockConfig.bottomOffsetDp)).dp,
+                )
                 .graphicsLayer { alpha = revealAlpha }
                 .width(360.dp)
                 .heightIn(max = 320.dp)
@@ -1190,7 +1204,10 @@ private fun SimulatedQuickSettingsFlyout(
         Column(
             modifier = modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 28.dp, bottom = 128.dp)
+                .padding(
+                    end = 28.dp,
+                    bottom = (118 + clampDockBottomOffsetDp(dockConfig.bottomOffsetDp)).dp,
+                )
                 .graphicsLayer { alpha = revealAlpha }
                 .width(300.dp)
                 .clip(shape)

@@ -9655,6 +9655,33 @@ private fun DockCustomizationPage(onBack: () -> Unit) {
                     onValueChange = { n -> scope.launch { prefs.setDockConfig(dockCfg.copy(dockWidthPct = n.toInt())) } },
                     valueRange = 40f..100f, colors = sliderColors(),
                 )
+                val clampedBottomOffset = com.portalpad.app.data.clampDockBottomOffsetDp(dockCfg.bottomOffsetDp)
+                Text(
+                    "Vertical position: ${com.portalpad.app.data.formatDockBottomOffsetDp(clampedBottomOffset)}",
+                    color = PhoneOnSurfaceMuted,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Slider(
+                    value = clampedBottomOffset.toFloat(),
+                    onValueChange = { n ->
+                        scope.launch {
+                            prefs.setDockConfig(
+                                dockCfg.copy(
+                                    bottomOffsetDp = com.portalpad.app.data.clampDockBottomOffsetDp(Math.round(n)),
+                                ),
+                            )
+                        }
+                    },
+                    valueRange = com.portalpad.app.data.MIN_DOCK_BOTTOM_OFFSET_DP.toFloat()..
+                        com.portalpad.app.data.MAX_DOCK_BOTTOM_OFFSET_DP.toFloat(),
+                    colors = sliderColors(),
+                    modifier = Modifier.testTag("dock_vertical_position_slider"),
+                )
+                Text(
+                    "Move the dock lower (0 dp = flush with bottom edge) or higher up into the display. Default: 10 dp.",
+                    color = PhoneOnSurfaceDim,
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 // Reset to defaults across all dock customization sections above
                 // (visibility, reveal zone, and layout) — keeps style, clock, apps.
                 androidx.compose.material3.TextButton(
@@ -9666,6 +9693,7 @@ private fun DockCustomizationPage(onBack: () -> Unit) {
                                     iconSizeDp = 48,
                                     labelSizeSp = 14,
                                     dockWidthPct = 68,
+                                    bottomOffsetDp = com.portalpad.app.data.DEFAULT_DOCK_BOTTOM_OFFSET_DP,
                                     autoHideAfterSec = 3,
                                     revealZoneHeightPx = 1,
                                     revealZoneWidthPct = 38,
@@ -9917,6 +9945,33 @@ private fun TopBarCustomizationPage(onBack: () -> Unit) {
                     onValueChange = { n -> scope.launch { prefs.setTopBarConfig(topBarCfg.copy(sizePct = n.toInt())) } },
                     valueRange = 60f..160f, steps = 99, colors = sliderColors(),
                 )
+                val clampedTopOffset = com.portalpad.app.data.clampTopBarOffsetDp(topBarCfg.topOffsetDp)
+                Text(
+                    "Vertical position: ${com.portalpad.app.data.formatTopBarOffsetDp(clampedTopOffset)}",
+                    color = PhoneOnSurfaceMuted,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Slider(
+                    value = clampedTopOffset.toFloat(),
+                    onValueChange = { n ->
+                        scope.launch {
+                            prefs.setTopBarConfig(
+                                topBarCfg.copy(
+                                    topOffsetDp = com.portalpad.app.data.clampTopBarOffsetDp(Math.round(n)),
+                                ),
+                            )
+                        }
+                    },
+                    valueRange = com.portalpad.app.data.MIN_TOP_BAR_OFFSET_DP.toFloat()..
+                        com.portalpad.app.data.MAX_TOP_BAR_OFFSET_DP.toFloat(),
+                    colors = sliderColors(),
+                    modifier = Modifier.testTag("top_bar_vertical_position_slider"),
+                )
+                Text(
+                    "Move the top bar lower down into the display or higher back to the top edge (0 dp = flush). Default: 0 dp.",
+                    color = PhoneOnSurfaceDim,
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 // Reset to defaults across all top-bar customization sections above
                 // (visibility, reveal zone, position & size) — keeps the top-bar style.
                 androidx.compose.material3.TextButton(
@@ -9927,6 +9982,7 @@ private fun TopBarCustomizationPage(onBack: () -> Unit) {
                                     position = com.portalpad.app.data.TopBarPosition.CENTER,
                                     widthPct = 30,
                                     sizePct = 60,
+                                    topOffsetDp = com.portalpad.app.data.DEFAULT_TOP_BAR_OFFSET_DP,
                                     revealZoneHeightPx = 1,
                                     revealZoneWidthPct = 35,
                                     zoneHighlightColor = 0x66FFC83A,

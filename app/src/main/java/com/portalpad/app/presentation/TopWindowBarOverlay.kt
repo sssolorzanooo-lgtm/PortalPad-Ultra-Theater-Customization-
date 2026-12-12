@@ -473,7 +473,8 @@ class TopWindowBarOverlay(
                 else -> Gravity.CENTER_HORIZONTAL
             }
             x = 0
-            y = 0   // flush to the very top edge
+            y = (com.portalpad.app.data.clampTopBarOffsetDp(topBarCfg.topOffsetDp) *
+                com.portalpad.app.data.BAR_EDGE_OFFSET_BASELINE_DENSITY).toInt()
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
         }
 
@@ -1255,6 +1256,8 @@ class TopWindowBarOverlay(
                     com.portalpad.app.data.TopBarPosition.RIGHT -> Gravity.END
                     else -> Gravity.CENTER_HORIZONTAL
                 }
+                p.y = (com.portalpad.app.data.clampTopBarOffsetDp(topBarCfg.topOffsetDp) *
+                    com.portalpad.app.data.BAR_EDGE_OFFSET_BASELINE_DENSITY).toInt()
                 runCatching { windowManager.updateViewLayout(bar, p) }
             }
         }.onFailure { Log.w(TAG, "restyleInPlace failed", it) }

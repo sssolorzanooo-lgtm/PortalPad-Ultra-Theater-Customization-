@@ -93,12 +93,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.portalpad.app.data.AppEntry
+import com.portalpad.app.data.DEFAULT_DOCK_BOTTOM_OFFSET_DP
 import com.portalpad.app.data.DockConfig
 import com.portalpad.app.data.DockItem
 import com.portalpad.app.data.DockPosition
 import com.portalpad.app.data.DockSort
 import com.portalpad.app.data.RunningTask
 import com.portalpad.app.data.FolderAppearance
+import com.portalpad.app.data.clampDockBottomOffsetDp
+import com.portalpad.app.data.dockInternalBottomPadDp
+import com.portalpad.app.data.dockOverlayWindowYOffsetDp
 import com.portalpad.app.data.findFolder
 import com.portalpad.app.data.allFoldersFlat
 import com.portalpad.app.ui.theme.AbAccent
@@ -650,7 +654,7 @@ internal fun DockBar(
     val gateDensity = androidx.compose.ui.platform.LocalDensity.current.density
     val cursorPos by remember(
         displayMetrics, config.position, config.iconSizeDp,
-        config.showLabels, config.labelSizeSp, config.revealZoneHeightPx, gateDensity,
+        config.showLabels, config.labelSizeSp, config.revealZoneHeightPx, config.bottomOffsetDp, gateDensity,
     ) {
         val m = displayMetrics
         if (m == null) {
@@ -658,8 +662,10 @@ internal fun DockBar(
         } else {
             val gateDpiComp = (BASELINE_DENSITY / gateDensity).coerceIn(0.25f, 3.0f)
             val dockThicknessPx = computeDockChromeMetrics(config, gateDpiComp).approxThicknessDp * gateDensity
+            val extraUpPx = (clampDockBottomOffsetDp(config.bottomOffsetDp) - DEFAULT_DOCK_BOTTOM_OFFSET_DP)
+                .coerceAtLeast(0) * gateDensity
             val revealPx = config.revealZoneHeightPx.coerceIn(2, 200).toFloat()
-            val stripPx = maxOf(dockThicknessPx, revealPx) + 8f * gateDensity
+            val stripPx = maxOf(dockThicknessPx + extraUpPx, revealPx) + 8f * gateDensity
             val w = m.widthPixels.toFloat()
             val h = m.heightPixels.toFloat()
             val off = Pair(-1_000_000f, -1_000_000f)
@@ -823,6 +829,13 @@ internal fun DockBar(
                 rootWidthPx >= (displayMetrics.widthPixels * 0.90f).toInt()
             )
     }
+    val clampedBottomOffsetDp = clampDockBottomOffsetDp(config.bottomOffsetDp)
+    val deltaUpPx = (clampedBottomOffsetDp - DEFAULT_DOCK_BOTTOM_OFFSET_DP) * displayDensity
+    val windowLiftPx = if (externalModalHost && !windowExpandedForModal) {
+        dockOverlayWindowYOffsetDp(clampedBottomOffsetDp) * displayDensity
+    } else {
+        0f
+    }
     var cursorOnDockBand = false
     // Same as cursorOnDockBand but using the tighter controlsBandPx (BOTTOM/TOP);
     // falls back to the full band on LEFT/RIGHT docks.
@@ -837,8 +850,9 @@ internal fun DockBar(
             // Cross-axis (vertical) band check for BOTTOM/TOP docks.
             cursorOnDockBand = when (config.position) {
                 DockPosition.BOTTOM ->
-                    cursorPos.second >= metrics.heightPixels - dockBandPx &&
-                        cursorPos.second <= metrics.heightPixels - labelZonePx
+                    cursorPos.second >= metrics.heightPixels - dockBandPx - deltaUpPx &&
+                        cursorPos.second <= (metrics.heightPixels - labelZonePx - deltaUpPx)
+                            .coerceAtMost(metrics.heightPixels.toFloat())
                 else /* TOP */ ->
                     cursorPos.second <= dockBandPx &&
                         cursorPos.second >= labelZonePx
@@ -846,8 +860,9 @@ internal fun DockBar(
             // Tighter band for the bottom controls (close to them, not the whole bar).
             cursorOnControlsBand = when (config.position) {
                 DockPosition.BOTTOM ->
-                    cursorPos.second >= metrics.heightPixels - controlsBandPx &&
-                        cursorPos.second <= metrics.heightPixels - labelZonePx
+                    cursorPos.second >= metrics.heightPixels - controlsBandPx - deltaUpPx &&
+                        cursorPos.second <= (metrics.heightPixels - labelZonePx - deltaUpPx)
+                            .coerceAtMost(metrics.heightPixels.toFloat())
                 else /* TOP */ ->
                     cursorPos.second <= controlsBandPx &&
                         cursorPos.second >= labelZonePx
@@ -856,8 +871,9 @@ internal fun DockBar(
             // the icon row, not up in the headroom where the minimized bar floats.
             cursorOnMagnifyBand = when (config.position) {
                 DockPosition.BOTTOM ->
-                    cursorPos.second >= metrics.heightPixels - magnifyBandPx &&
-                        cursorPos.second <= metrics.heightPixels - labelZonePx
+                    cursorPos.second >= metrics.heightPixels - magnifyBandPx - deltaUpPx &&
+                        cursorPos.second <= (metrics.heightPixels - labelZonePx - deltaUpPx)
+                            .coerceAtMost(metrics.heightPixels.toFloat())
                 else /* TOP */ ->
                     cursorPos.second <= magnifyBandPx &&
                         cursorPos.second >= labelZonePx
@@ -887,15 +903,14 @@ internal fun DockBar(
     // Cross-axis cursor position mapped into the dock window's ROOT coordinate
     // space — the perpendicular partner of cursorAxisInWindowPx, used only by
     // 2D-proximity controls (status icons + bell). For a BOTTOM dock the window
-    // bottom coincides with the display bottom, so the window's top in display px
-    // is (heightPixels - rootHeightPx); subtracting it converts the cursor's
-    // display-Y into the same root-Y space as the icons' positionInRoot().y.
+    // bottom sits [windowLiftPx] above the display bottom, so the window's top in
+    // display px is (heightPixels - windowLiftPx - rootHeightPx).
     val cursorCrossInWindowPx: Float = run {
         if (rootHeightPx <= 0 || !isHorizontalDock) return@run Float.NaN
         val metrics = displayMetrics ?: return@run Float.NaN
         when (config.position) {
             DockPosition.BOTTOM ->
-                cursorPos.second.toFloat() - (metrics.heightPixels - rootHeightPx).toFloat()
+                cursorPos.second.toFloat() - (metrics.heightPixels - windowLiftPx - rootHeightPx).toFloat()
             else /* TOP: window top == display top */ -> cursorPos.second.toFloat()
         }
     }
@@ -1109,10 +1124,40 @@ internal fun DockBar(
             // glass visuals (gradient + border + shadow + shape) are drawn by a
             // bottom-anchored Box so the visible bar stays slim; the content is
             // NOT clipped to the glass, so magnified icons overflow up.
+            val containerBottomPadDp = if (externalModalHost) {
+                dockInternalBottomPadDp(clampedBottomOffsetDp).dp
+            } else {
+                clampedBottomOffsetDp.dp
+            }
+            var glassBandCoords by remember {
+                mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null)
+            }
+            fun publishGlassBandBounds(c: androidx.compose.ui.layout.LayoutCoordinates) {
+                runCatching {
+                    val pos = c.positionInWindow()
+                    val loc = IntArray(2).also { dockHostView.getLocationOnScreen(it) }
+                    val left = loc[0] + pos.x.toInt()
+                    val top = loc[1] + pos.y.toInt()
+                    app.setDockBandBounds(
+                        intArrayOf(left, top, left + c.size.width, top + c.size.height),
+                    )
+                }
+            }
+            LaunchedEffect(clampedBottomOffsetDp, dockDisplayed) {
+                if (dockDisplayed) {
+                    delay(32)
+                    glassBandCoords?.takeIf { it.isAttached }?.let { publishGlassBandBounds(it) }
+                }
+            }
             Box(
                 modifier = Modifier
                     .then(surfaceSpanModifier)
-                    .padding(10.dp),
+                    .padding(
+                        start = 10.dp,
+                        top = 10.dp,
+                        end = 10.dp,
+                        bottom = containerBottomPadDp,
+                    ),
                 contentAlignment = Alignment.BottomCenter,
             ) {
                 // Glass bar — bottom-anchored, only as tall as the content band
@@ -1122,19 +1167,8 @@ internal fun DockBar(
                         .matchParentSize()
                         .padding(top = popoutHeadroom)
                         .onGloballyPositioned { c ->
-                            // Publish the glass bar's true screen rect (window
-                            // origin + bar offset within the window) so the quick-
-                            // settings flyout anchors to the visible bar, not the
-                            // taller window that includes the headroom above.
-                            runCatching {
-                                val pos = c.positionInWindow()
-                                val loc = IntArray(2).also { dockHostView.getLocationOnScreen(it) }
-                                val left = loc[0] + pos.x.toInt()
-                                val top = loc[1] + pos.y.toInt()
-                                app.setDockBandBounds(
-                                    intArrayOf(left, top, left + c.size.width, top + c.size.height),
-                                )
-                            }
+                            glassBandCoords = c
+                            publishGlassBandBounds(c)
                         }
                         .shadow(
                             elevation = 16.dp,
@@ -1501,6 +1535,7 @@ internal fun DockBar(
                                     tooltipHolder = dockTooltip,
                                     hostView = dockHostView,
                                     addClickTick = app.injector.dockAddClickTick,
+                                    republishKey = clampedBottomOffsetDp,
                                     onAddBoundsChanged = { bounds -> app.injector.setDockAddButtonBounds(bounds) },
                                 )
                                 SearchTile(
@@ -1715,6 +1750,7 @@ internal fun DockBar(
                                 onClick = openAddApps,
                                 hostView = dockHostView,
                                 addClickTick = app.injector.dockAddClickTick,
+                                republishKey = clampedBottomOffsetDp,
                                 onAddBoundsChanged = { bounds -> app.injector.setDockAddButtonBounds(bounds) },
                             )
                         }
@@ -1792,17 +1828,28 @@ internal fun DockBar(
                                 },
                             )
                         }
+                        var barAnchorCoords by remember {
+                            mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null)
+                        }
+                        fun publishBarAnchor(c: androidx.compose.ui.layout.LayoutCoordinates) {
+                            val b = c.boundsInWindow()
+                            runCatching {
+                                val loc = IntArray(2).also { dockHostView.getLocationOnScreen(it) }
+                                modalState.barAnchorScreenTopPx = loc[1] + b.top
+                                modalState.barAnchorScreenCenterXPx = loc[0] + (b.left + b.right) / 2f
+                            }
+                        }
+                        LaunchedEffect(clampedBottomOffsetDp) {
+                            delay(32)
+                            barAnchorCoords?.takeIf { it.isAttached }?.let { publishBarAnchor(it) }
+                        }
                         Box(
                             Modifier
                                 .align(Alignment.TopCenter)
                                 .offset(y = barTopY)
                                 .onGloballyPositioned { c ->
-                                    val b = c.boundsInWindow()
-                                    runCatching {
-                                        val loc = IntArray(2).also { dockHostView.getLocationOnScreen(it) }
-                                        modalState.barAnchorScreenTopPx = loc[1] + b.top
-                                        modalState.barAnchorScreenCenterXPx = loc[0] + (b.left + b.right) / 2f
-                                    }
+                                    barAnchorCoords = c
+                                    publishBarAnchor(c)
                                 }
                                 .wrapContentWidth(unbounded = true)
                                 .wrapContentHeight(unbounded = true),
@@ -1844,6 +1891,7 @@ internal fun DockBar(
                 removeMode = removeMode,
                 position = config.position,
                 dockBandPx = dockBandPx,
+                extraBottomOffsetDp = dockOverlayWindowYOffsetDp(clampedBottomOffsetDp),
                 windowReady = modalWindowReady,
                 inline = true,
                 onExitReorder = {
@@ -1869,6 +1917,7 @@ internal fun BoxScope.DockModeBannerLayer(
     removeMode: Boolean,
     position: DockPosition,
     dockBandPx: Float,
+    extraBottomOffsetDp: Int = 0,
     windowReady: Boolean = true,
     inline: Boolean = false,
     onExitReorder: () -> Unit,
@@ -1878,7 +1927,7 @@ internal fun BoxScope.DockModeBannerLayer(
         val bannerAlign = if (position == DockPosition.BOTTOM)
             Alignment.BottomCenter else Alignment.TopCenter
         val bannerPad = with(androidx.compose.ui.platform.LocalDensity.current) {
-            (dockBandPx).toDp() + 24.dp
+            (dockBandPx).toDp() + (24 + extraBottomOffsetDp).dp
         }
         val bannerAlpha = rememberPopupRevealAlpha(ready = windowReady, label = "reorderBannerReveal")
         val wrapperModifier = if (inline) {
@@ -1934,7 +1983,7 @@ internal fun BoxScope.DockModeBannerLayer(
         val bannerAlign = if (position == DockPosition.BOTTOM)
             Alignment.BottomCenter else Alignment.TopCenter
         val bannerPad = with(androidx.compose.ui.platform.LocalDensity.current) {
-            (dockBandPx).toDp() + 24.dp
+            (dockBandPx).toDp() + (24 + extraBottomOffsetDp).dp
         }
         val bannerAlpha = rememberPopupRevealAlpha(ready = windowReady, label = "removeBannerReveal")
         val wrapperModifier = if (inline) {
@@ -2392,6 +2441,7 @@ private fun AddTile(
     tooltipHolder: androidx.compose.runtime.MutableState<Pair<String, Float>?>? = null,
     hostView: android.view.View? = null,
     addClickTick: kotlinx.coroutines.flow.SharedFlow<Long>? = null,
+    republishKey: Int = 0,
     onAddBoundsChanged: ((android.graphics.RectF?) -> Unit)? = null,
 ) {
     // Pill shape: keep the width but shrink the HEIGHT, and round the ends fully
@@ -2417,6 +2467,24 @@ private fun AddTile(
     androidx.compose.runtime.DisposableEffect(onAddBoundsChanged) {
         onDispose { onAddBoundsChanged?.invoke(null) }
     }
+    var addCoords by remember {
+        mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null)
+    }
+    fun publishAddBounds(coords: androidx.compose.ui.layout.LayoutCoordinates) {
+        val publish = onAddBoundsChanged ?: return
+        val hv = hostView ?: return
+        val pos = coords.positionInWindow()
+        val loc = IntArray(2).also { hv.getLocationOnScreen(it) }
+        val left = loc[0] + pos.x - hitPadPx
+        val top = loc[1] + pos.y - hitPadPx
+        val right = loc[0] + pos.x + coords.size.width + hitPadPx
+        val bottom = loc[1] + pos.y + coords.size.height + hitPadPx
+        publish(android.graphics.RectF(left, top, right, bottom))
+    }
+    androidx.compose.runtime.LaunchedEffect(republishKey) {
+        kotlinx.coroutines.delay(32)
+        addCoords?.takeIf { it.isAttached }?.let { publishAddBounds(it) }
+    }
     val (hover, hoverMod) = rememberDockHoverFraction(
         cursorAxisInWindowPx = hoverCursorPx,
         cursorOnBand = hoverOnBand,
@@ -2434,17 +2502,8 @@ private fun AddTile(
                 .height(hitH)
                 .then(hoverMod)
                 .onGloballyPositioned { coords ->
-                    val publish = onAddBoundsChanged ?: return@onGloballyPositioned
-                    val hv = hostView
-                    if (hv != null) {
-                        val pos = coords.positionInWindow()
-                        val loc = IntArray(2).also { hv.getLocationOnScreen(it) }
-                        val left = loc[0] + pos.x - hitPadPx
-                        val top = loc[1] + pos.y - hitPadPx
-                        val right = loc[0] + pos.x + coords.size.width + hitPadPx
-                        val bottom = loc[1] + pos.y + coords.size.height + hitPadPx
-                        publish(android.graphics.RectF(left, top, right, bottom))
-                    }
+                    addCoords = coords
+                    publishAddBounds(coords)
                 }
                 .clickable(
                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },

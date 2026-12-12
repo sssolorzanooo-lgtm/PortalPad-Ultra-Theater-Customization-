@@ -34,8 +34,10 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.portalpad.app.PortalPadApp
+import com.portalpad.app.data.DEFAULT_DOCK_BOTTOM_OFFSET_DP
 import com.portalpad.app.data.DockPosition
 import com.portalpad.app.data.DockConfig
+import com.portalpad.app.data.dockOverlayWindowYOffsetDp
 import com.portalpad.app.ui.dock.DockBar
 import com.portalpad.app.ui.dock.DockModalOverlayLayer
 import com.portalpad.app.ui.dock.DockModalState
@@ -231,7 +233,9 @@ class DockOverlay(
                 DockPosition.RIGHT -> Gravity.RIGHT or Gravity.CENTER_VERTICAL
             }
             x = 0
-            y = 0
+            y = (dockOverlayWindowYOffsetDp(
+                dockConfig?.bottomOffsetDp ?: DEFAULT_DOCK_BOTTOM_OFFSET_DP,
+            ) * DOCK_BASELINE_DENSITY).toInt()
             // Match the reference implementation — ADJUST_PAN so this overlay doesn't trigger a
             // display-wide IME re-layout that would dismiss Chrome's
             // dropdown. (See CursorOverlay for the full explanation.)
@@ -349,10 +353,12 @@ class DockOverlay(
                 }
             }
             obs.launch {
-                snapshotFlow { modalState.dockBandPx }.distinctUntilChanged().collect { bandPx ->
+                snapshotFlow {
+                    modalState.dockBandPx to dockOverlayWindowYOffsetDp(modalState.dockConfig.bottomOffsetDp)
+                }.distinctUntilChanged().collect { (bandPx, liftDp) ->
                     val bv = bannerView ?: return@collect
                     val bp = bannerParams ?: return@collect
-                    val newY = (bandPx + 24f * DOCK_BASELINE_DENSITY).toInt()
+                    val newY = (bandPx + (liftDp + 24f) * DOCK_BASELINE_DENSITY).toInt()
                     if (bp.y != newY) {
                         bp.y = newY
                         runCatching { windowManager.updateViewLayout(bv, bp) }
@@ -439,10 +445,15 @@ class DockOverlay(
                 DockPosition.LEFT -> Gravity.LEFT or Gravity.CENTER_VERTICAL
                 DockPosition.RIGHT -> Gravity.RIGHT or Gravity.CENTER_VERTICAL
             }
-            if (p.width != newW || p.height != newH || p.gravity != newGravity) {
-                p.width = newW; p.height = newH; p.gravity = newGravity
+            val newY = (dockOverlayWindowYOffsetDp(cfg.bottomOffsetDp) * DOCK_BASELINE_DENSITY).toInt()
+            val yChanged = p.y != newY
+            if (p.width != newW || p.height != newH || p.gravity != newGravity || yChanged) {
+                p.width = newW; p.height = newH; p.gravity = newGravity; p.y = newY
                 barSpanW = newW; barSpanH = newH; barGravity = newGravity
                 windowManager.updateViewLayout(composeView, p)
+                if (yChanged) {
+                    composeView.post { composeView.requestLayout() }
+                }
             }
         }.onFailure { Log.w(TAG, "applyWindowSizeAndPosition failed", it) }
     }
@@ -964,7 +975,8 @@ class DockOverlay(
         ).apply {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             x = 0
-            y = (modalState.dockBandPx + 24f * DOCK_BASELINE_DENSITY).toInt()
+            val liftDp = dockOverlayWindowYOffsetDp(modalState.dockConfig.bottomOffsetDp)
+            y = (modalState.dockBandPx + (liftDp + 24f) * DOCK_BASELINE_DENSITY).toInt()
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
             windowAnimations = 0
         }

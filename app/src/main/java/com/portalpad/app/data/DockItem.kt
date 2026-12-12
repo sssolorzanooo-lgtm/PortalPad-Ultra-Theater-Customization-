@@ -171,6 +171,9 @@ data class DockConfig(
      *  must stay inside the dock's reveal zone before an auto-hidden or
      *  scroll-hidden dock pops up. */
     val revealDelayMs: Int = DEFAULT_REVEAL_DELAY_MS,
+    /** Vertical distance from the bottom screen edge in baseline dp
+     *  (0 = flush with the bottom edge, 10 = default, up to 120 = higher). */
+    val bottomOffsetDp: Int = DEFAULT_DOCK_BOTTOM_OFFSET_DP,
 ) {
     fun addShortcut(shortcut: DockItem.Shortcut) = copy(items = items + shortcut)
 
@@ -382,6 +385,9 @@ data class TopBarConfig(
     /** Dwell threshold in milliseconds (0–3000 in 250ms steps) that the cursor
      *  must stay inside the top bar's reveal zone before it pops up. */
     val revealDelayMs: Int = DEFAULT_REVEAL_DELAY_MS,
+    /** Vertical distance from the top screen edge in baseline dp
+     *  (0 = flush with the top edge, up to 120 = lower down on screen). */
+    val topOffsetDp: Int = DEFAULT_TOP_BAR_OFFSET_DP,
 )
 
 /** Gradient geometry shared by the dock and top bar. */
@@ -561,3 +567,47 @@ fun formatRevealDelayMs(rawMs: Int): String {
     }
     return "${snapped}ms ($secText)"
 }
+
+const val MIN_DOCK_BOTTOM_OFFSET_DP = 0
+const val DEFAULT_DOCK_BOTTOM_OFFSET_DP = 10
+const val MAX_DOCK_BOTTOM_OFFSET_DP = 120
+
+const val MIN_TOP_BAR_OFFSET_DP = 0
+const val DEFAULT_TOP_BAR_OFFSET_DP = 0
+const val MAX_TOP_BAR_OFFSET_DP = 120
+
+/** Baseline dock density (213 dpi ÷ 160 = 1.33f) shared across overlays and preview. */
+const val BAR_EDGE_OFFSET_BASELINE_DENSITY = 1.33f
+
+fun clampDockBottomOffsetDp(rawDp: Int): Int =
+    rawDp.coerceIn(MIN_DOCK_BOTTOM_OFFSET_DP, MAX_DOCK_BOTTOM_OFFSET_DP)
+
+/** Internal bottom padding inside DockBar's Compose wrapper (0..10 dp). */
+fun dockInternalBottomPadDp(rawDp: Int): Int =
+    clampDockBottomOffsetDp(rawDp).coerceAtMost(DEFAULT_DOCK_BOTTOM_OFFSET_DP)
+
+/** WindowManager.LayoutParams.y lift above the bottom edge in baseline dp (0..110 dp). */
+fun dockOverlayWindowYOffsetDp(rawDp: Int): Int =
+    (clampDockBottomOffsetDp(rawDp) - DEFAULT_DOCK_BOTTOM_OFFSET_DP).coerceAtLeast(0)
+
+fun clampTopBarOffsetDp(rawDp: Int): Int =
+    rawDp.coerceIn(MIN_TOP_BAR_OFFSET_DP, MAX_TOP_BAR_OFFSET_DP)
+
+fun formatDockBottomOffsetDp(rawDp: Int): String {
+    val clamped = clampDockBottomOffsetDp(rawDp)
+    return when {
+        clamped == 0 -> "0 dp (flush with bottom)"
+        clamped == DEFAULT_DOCK_BOTTOM_OFFSET_DP -> "$clamped dp (default)"
+        clamped < DEFAULT_DOCK_BOTTOM_OFFSET_DP -> "$clamped dp (lowered)"
+        else -> "$clamped dp (+${clamped - DEFAULT_DOCK_BOTTOM_OFFSET_DP} dp higher)"
+    }
+}
+
+fun formatTopBarOffsetDp(rawDp: Int): String {
+    val clamped = clampTopBarOffsetDp(rawDp)
+    return when {
+        clamped == DEFAULT_TOP_BAR_OFFSET_DP -> "0 dp (flush with top · default)"
+        else -> "$clamped dp (lowered)"
+    }
+}
+
